@@ -1,6 +1,6 @@
 "use client";
 
-import { LedgerEntry } from "../../contsants/ledger";
+import { LedgerEntry } from "../../constants/ledger";
 
 type Props = {
   ledger: LedgerEntry[];

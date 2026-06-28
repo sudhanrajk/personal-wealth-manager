@@ -3,9 +3,9 @@
 import DashboardCard from "../components/DashboardCard";
 import AssetEntry from "../components/Asset/AssetEntry";
 import AssetSummary from "../components/Asset/AssetSummary";
-import { Transaction } from "../contsants/transaction";
+import { Transaction } from "../constants/transaction";
 import TransactionEntry from "../components/Transaction/TransactionEntry";
-import { LedgerEntry } from "../contsants/ledger";
+import { LedgerEntry } from "../constants/ledger";
 import LedgerView from "../components/Ledger/LedgerView";
 
 import {
@@ -17,7 +17,7 @@ import {
 } from "react-icons/fa";
 
 import { useState, useEffect } from "react";
-import { Asset } from "../contsants/asset";
+import { Asset } from "../constants/asset";
 import {
   calculateTotalAssets,
   calculateBusinessAssets,

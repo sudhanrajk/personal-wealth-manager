@@ -1,4 +1,4 @@
-import { Asset } from "../../contsants/asset";
+import { Asset } from "../../constants/asset";
 
 type AssetSummaryProps = {
   assets: Asset[];

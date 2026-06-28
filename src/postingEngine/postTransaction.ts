@@ -1,6 +1,6 @@
-import { Asset } from "../contsants/asset";
-import { LedgerEntry } from "../contsants/ledger";
-import { Transaction } from "../contsants/transaction";
+import { Asset } from "../constants/asset";
+import { LedgerEntry } from "../constants/ledger";
+import { Transaction } from "../constants/transaction";
 
 import { ruleRegistry } from "./ruleRegistry";
 

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Transaction } from "../../contsants/transaction";
-import { transactionMasters } from "../../contsants/transactionCatalog";
+import { Transaction } from "../../constants/transaction";
+import { transactionMasters } from "../../constants/transactionCatalog";
 import { transactionRules } from "../../utils/transactionRules";
 import { postTransaction } from "../../utils/postTransaction";
-import { Asset } from "../../contsants/asset";
-import { LedgerEntry } from "../../contsants/ledger";
+import { Asset } from "../../constants/asset";
+import { LedgerEntry } from "../../constants/ledger";
 
 type Props = {
   assets: Asset[];

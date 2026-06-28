@@ -1,5 +1,5 @@
-import { LedgerEntry } from "../contsants/ledger";
-import { Transaction } from "../contsants/transaction";
+import { LedgerEntry } from "../constants/ledger";
+import { Transaction } from "../constants/transaction";
 
 export function postDebit(
   ledger: LedgerEntry[],

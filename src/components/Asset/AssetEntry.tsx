@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Asset } from "../../contsants/asset";
+import { Asset } from "../../constants/asset";
 import { exportAssetsToCSV } from "../../utils/exportCsv";
 
 type AssetEntryProps = {

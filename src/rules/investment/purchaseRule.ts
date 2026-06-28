@@ -1,16 +1,16 @@
-import { Asset } from "../contsants/asset";
-import { LedgerEntry } from "../contsants/ledger";
-import { Transaction } from "../contsants/transaction";
+import { Asset } from "../../constants/asset";
+import { LedgerEntry } from "../../constants/ledger";
+import { Transaction } from "../../constants/transaction";
 
 import {
   debitAsset,
   creditAsset,
-} from "../postingEngine/postAsset";
+} from "../../postingEngine/postAsset";
 
 import {
   postDebit,
   postCredit,
-} from "../postingEngine/postLedger";
+} from "../../postingEngine/postLedger";
 
 export function purchaseRule(
   transaction: Transaction,

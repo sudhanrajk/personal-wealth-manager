@@ -1,4 +1,4 @@
-import { purchaseRule } from "../rules/purchaseRule";
+import { purchaseRule } from "../rules/investment/purchaseRule";
 
 export const ruleRegistry = {
   Purchase: purchaseRule,
