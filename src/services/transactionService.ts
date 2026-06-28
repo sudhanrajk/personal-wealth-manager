@@ -1,4 +1,4 @@
-import { Transaction } from "../contsants/transaction";
+import { Transaction } from "../types/transaction";
 
 export function createTransaction(
   transactions: Transaction[],
@@ -13,7 +13,7 @@ export function deleteTransaction(
 ): Transaction[] {
   return transactions.filter(
     (transaction) => transaction.id !== id
-  );
+  );  
 }
 
 export function updateTransaction(

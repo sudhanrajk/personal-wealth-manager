@@ -1,13 +1,16 @@
+/* eslint-disable react-hooks/set-state-in-effect */
+
 "use client";
 
 import DashboardCard from "../components/DashboardCard";
 import AssetEntry from "../components/Asset/AssetEntry";
 import AssetSummary from "../components/Asset/AssetSummary";
-import { Transaction } from "../constants/transaction";
+import { Transaction } from "../types/transaction";
 import TransactionEntry from "../components/Transaction/TransactionEntry";
-import { LedgerEntry } from "../constants/ledger";
+import { LedgerEntry } from "../types/ledger";
 import LedgerView from "../components/Ledger/LedgerView";
-
+import { Business } from "../types/business";
+import BusinessEntry from "../components/Business/BusinessEntry";
 import {
   FaChartPie,
   FaWallet,
@@ -15,9 +18,8 @@ import {
   FaHandHoldingUsd,
   FaChartLine,
 } from "react-icons/fa";
-
 import { useState, useEffect } from "react";
-import { Asset } from "../constants/asset";
+import { Asset } from "../types/asset";
 import {
   calculateTotalAssets,
   calculateBusinessAssets,
@@ -31,12 +33,14 @@ export default function Home() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+    const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const savedAssets = localStorage.getItem("assets");
     const savedTransactions = localStorage.getItem("transactions");
     const savedLedger = localStorage.getItem("ledger");
+    const savedBusinesses = localStorage.getItem("businesses");
 
     const assetsData = savedAssets ? JSON.parse(savedAssets) : [];
     const transactionData = savedTransactions
@@ -44,48 +48,43 @@ export default function Home() {
       : [];
 
     const ledgerData = savedLedger ? JSON.parse(savedLedger) : [];
+    const businessData = savedBusinesses ? JSON.parse(savedBusinesses) : [];
 
+    setBusinesses(businessData);
     setAssets(assetsData);
     setTransactions(transactionData);
     setLedger(ledgerData);
-
     setLoaded(true);
   }, []);
 
   useEffect(() => {
     if (!loaded) return;
-
     localStorage.setItem("assets", JSON.stringify(assets));
   }, [assets, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
-
     localStorage.setItem("transactions", JSON.stringify(transactions));
   }, [transactions, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
-
     localStorage.setItem("ledger", JSON.stringify(ledger));
   }, [ledger, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("businesses", JSON.stringify(businesses));
+  }, [businesses, loaded]);
+
   const totalAssets = calculateTotalAssets(assets);
-
   const personalAssets = calculatePersonalAssets(assets);
-
   const businessAssets = calculateBusinessAssets(assets);
-
   const investmentAssets = calculateInvestmentAssets(assets);
-
   const otherAssets = calculateOtherAssets(assets);
-
   const totalLiabilities = 0; // Placeholder for liabilities
-
   const netWorth = calculateNetWorth(assets, totalLiabilities);
-
   const [activeTab, setActiveTab] = useState("dashboard");
-
   const assetNames = assets.map((asset) => asset.assetName);
 
   if (!loaded) return null;
@@ -179,10 +178,10 @@ export default function Home() {
         </button>
 
         <button
-          onClick={() => setActiveTab("finance")}
+          onClick={() => setActiveTab("business")}
           className={`relative -ml-2 px-8 py-3 text-sm font-semibold transition-all cursor-pointer
       ${
-        activeTab === "finance"
+        activeTab === "business"
           ? "bg-green-700 text-white shadow-lg scale-105"
           : "bg-green-100 text-gray-700 hover:bg-gray-200"
       }`}
@@ -192,7 +191,7 @@ export default function Home() {
         >
           <>
             <FaHandHoldingUsd className="mr-2" />
-            FINANCE
+            BUSINESS
           </>
         </button>
 
@@ -296,6 +295,10 @@ export default function Home() {
 
           <p className="mt-3">Loan Management Coming Soon...</p>
         </div>
+      )}
+
+      {activeTab === "business" && (
+        <BusinessEntry businesses={businesses} setBusinesses={setBusinesses} />
       )}
 
       {activeTab === "investments" && (

@@ -1,6 +1,6 @@
-import { Asset } from "../../constants/asset";
-import { LedgerEntry } from "../../constants/ledger";
-import { Transaction } from "../../constants/transaction";
+import { Asset } from "../../types/asset";
+import { LedgerEntry } from "../../types/ledger";
+import { Transaction } from "../../types/transaction";
 
 import {
   debitAsset,

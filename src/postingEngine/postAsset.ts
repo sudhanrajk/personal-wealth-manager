@@ -1,4 +1,4 @@
-import { Asset } from "../constants/asset";
+import { Asset } from "../types/asset";
 
 export function debitAsset(
   assets: Asset[],
