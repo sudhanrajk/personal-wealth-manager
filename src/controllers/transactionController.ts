@@ -18,7 +18,7 @@ export function saveTransaction(
   transactions: Transaction[],
   assets: Asset[],
 ): TransactionControllerResult {
-  const error = validateTransaction(transaction);
+  const error = validateTransaction(transaction, assets);
 
   if (error) {
     throw new Error(error);
