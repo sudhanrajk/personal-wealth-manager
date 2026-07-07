@@ -1,13 +1,13 @@
 export interface Transaction {
   id: string;
 
+  module: "Personal" | "Business" | "Investment" | "Other";
+
+  businessType: string;
+
+  investmentType: string;
+
   transactionDate: string;
-
-  module: string;
-
-  businessType?: string;
-
-  investmentType?: string;
 
   transactionType: string;
 
@@ -21,5 +21,11 @@ export interface Transaction {
 
   remarks: string;
 
+  status: "Active" | "Deleted";
+
   createdAt: string;
+
+  updatedAt: string;
+
+  deletedAt: string;
 }

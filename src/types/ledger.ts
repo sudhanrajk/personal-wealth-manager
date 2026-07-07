@@ -3,9 +3,15 @@ export type LedgerEntry = {
 
   transactionId: string;
 
-  date: string;
+  entryDate: string;
+
+  assetGroup: string;
+
+  assetType: string;
 
   assetName: string;
+
+  narration: string;
 
   debit: number;
 
@@ -13,5 +19,11 @@ export type LedgerEntry = {
 
   balance: number;
 
-  narration: string;
+  status: "Created" | "Edited" | "Deleted";
+
+  createdAt: string;
+
+  updatedAt: string;
+
+  deletedAt: string;
 };

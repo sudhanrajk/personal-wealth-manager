@@ -65,12 +65,6 @@ from a single system.
 
 ## Current Development Phase
 
-Sprint 0.4 – Foundation
-
-Current Version
-
-v0.4.0 (Development)
-
 # Release 0.5.0
 
 Business Module is now fully operational.

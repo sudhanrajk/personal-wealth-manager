@@ -6,6 +6,17 @@ type Props = {
   ledger: LedgerEntry[];
 };
 
+function formatDateTime(value: string) {
+  if (!value) {
+    return "-";
+  }
+
+  return new Date(value).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export default function LedgerView({ ledger }: Props) {
   return (
     <div className="mt-8 rounded-lg border p-5">
@@ -23,13 +34,24 @@ export default function LedgerView({ ledger }: Props) {
               <th className="border p-2">Debit</th>
               <th className="border p-2">Credit</th>
               <th className="border p-2">Balance</th>
+              <th className="border p-2">Status</th>
+              <th className="border p-2">Last Updated</th>
             </tr>
           </thead>
 
           <tbody>
             {ledger.map((entry) => (
-              <tr key={entry.id}>
-                <td className="border p-2">{entry.date}</td>
+              <tr
+                key={entry.id}
+                className={
+                  entry.status === "Edited"
+                    ? "bg-green-50"
+                    : entry.status === "Deleted"
+                      ? "bg-red-50 text-red-700"
+                      : ""
+                }
+              >
+                <td className="border p-2">{entry.entryDate}</td>
 
                 <td className="border p-2">{entry.assetName}</td>
 
@@ -48,7 +70,25 @@ export default function LedgerView({ ledger }: Props) {
                 </td>
 
                 <td className="border p-2 font-semibold">
-                  ₹{entry.balance.toLocaleString("en-IN")}
+                  {entry.status === "Deleted"
+                    ? "-"
+                    : `₹${entry.balance.toLocaleString("en-IN")}`}
+                </td>
+
+                <td
+                  className={`border p-2 font-semibold ${
+                    entry.status === "Edited"
+                      ? "text-green-700"
+                      : entry.status === "Deleted"
+                        ? "text-red-700"
+                        : ""
+                  }`}
+                >
+                  {entry.status}
+                </td>
+
+                <td className="border p-2 text-sm text-gray-600">
+                  {formatDateTime(entry.updatedAt)}
                 </td>
               </tr>
             ))}

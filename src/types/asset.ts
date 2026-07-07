@@ -5,17 +5,21 @@ export interface Asset {
 
   assetType: string;
 
-  assetCategory: string;
-
   assetName: string;
-
-  openingBalance: number;
-
-  currentBalance: number;
 
   openingDate: string;
 
-  status: "Active" | "Inactive" | "Closed";
+  openingValue: number;
 
-  notes: string;
+  currentValue: number;
+
+  remarks: string;
+
+  status: "Active" | "Closed";
+
+  createdAt: string;
+
+  updatedAt: string;
+
+  deletedAt: string;
 }

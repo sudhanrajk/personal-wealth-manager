@@ -1,40 +1,68 @@
 "use client";
 
-import { Business } from "../../types/business";
 import SummaryCard from "../Common/SummaryCard";
+import { Asset } from "../../types/asset";
 
 type Props = {
-  businesses: Business[];
+  assets: Asset[];
 };
 
-export default function BusinessSummary({ businesses }: Props) {
-  const total = businesses.length;
+export default function BusinessSummary({
+  assets,
+}: Props) {
 
-  const finance = businesses.filter((b) => b.businessType === "Finance").length;
+  const businesses = assets.filter(
+    (asset) => asset.assetGroup === "Business"
+  );
 
-  const solar = businesses.filter((b) => b.businessType === "Solar").length;
+  const totalBusinesses = businesses.length;
 
-  const realEstate = businesses.filter(
-    (b) => b.businessType === "Real Estate",
+  const active = businesses.filter(
+    (asset) => asset.status === "Active"
   ).length;
 
-  const active = businesses.filter((b) => b.status === "Active").length;
+  const closed = businesses.filter(
+    (asset) => asset.status === "Closed"
+  ).length;
 
-  const closed = businesses.filter((b) => b.status === "Closed").length;
+  const totalOpeningValue = businesses.reduce(
+    (sum, asset) => sum + asset.openingValue,
+    0,
+  );
+
+  const totalCurrentValue = businesses.reduce(
+    (sum, asset) => sum + asset.currentValue,
+    0,
+  );
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4 mt-6">
-      <SummaryCard title="TOTAL BUSINESSES" value={total} />
+    <div className="mt-6 grid gap-4 md:grid-cols-5">
 
-      <SummaryCard title="FINANCE" value={finance} />
+      <SummaryCard
+        title="Total Businesses"
+        value={totalBusinesses}
+      />
 
-      <SummaryCard title="SOLAR" value={solar} />
+      <SummaryCard
+        title="Active"
+        value={active}
+      />
 
-      <SummaryCard title="REAL ESTATE" value={realEstate} />
+      <SummaryCard
+        title="Closed"
+        value={closed}
+      />
 
-      <SummaryCard title="ACTIVE" value={active} />
+      <SummaryCard
+        title="Opening Value"
+        value={`₹${totalOpeningValue.toLocaleString("en-IN")}`}
+      />
 
-      <SummaryCard title="CLOSED" value={closed} />
+      <SummaryCard
+        title="Current Value"
+        value={`₹${totalCurrentValue.toLocaleString("en-IN")}`}
+      />
+
     </div>
   );
 }

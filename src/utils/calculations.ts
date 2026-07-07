@@ -4,7 +4,7 @@ export function calculateTotalAssets(
   assets: Asset[]
 ) {
   return assets.reduce(
-    (sum, asset) => sum + asset.openingBalance,
+    (sum, asset) => sum + asset.currentValue,
     0
   );
 }
@@ -14,7 +14,7 @@ export function calculatePersonalAssets(
 ) {
   return assets
     .filter((asset) => asset.assetGroup === "Personal")
-    .reduce((sum, asset) => sum + asset.openingBalance, 0);
+    .reduce((sum, asset) => sum + asset.currentValue, 0);
 }
 
 export function calculateBusinessAssets(
@@ -22,7 +22,7 @@ export function calculateBusinessAssets(
 ) {
   return assets
     .filter((asset) => asset.assetGroup === "Business")
-    .reduce((sum, asset) => sum + asset.openingBalance, 0);
+    .reduce((sum, asset) => sum + asset.currentValue, 0);
 }
 
 export function calculateInvestmentAssets(
@@ -30,7 +30,7 @@ export function calculateInvestmentAssets(
 ) {
   return assets
     .filter((asset) => asset.assetGroup === "Investment")
-    .reduce((sum, asset) => sum + asset.openingBalance, 0);
+    .reduce((sum, asset) => sum + asset.currentValue, 0);
 }
 
 export function calculateOtherAssets(
@@ -38,7 +38,7 @@ export function calculateOtherAssets(
 ) {
   return assets
     .filter((asset) => asset.assetGroup === "Other")
-    .reduce((sum, asset) => sum + asset.openingBalance, 0);
+    .reduce((sum, asset) => sum + asset.currentValue, 0);
 }
 
 export function calculateAssetCount(
@@ -51,7 +51,5 @@ export function calculateNetWorth(
   assets: Asset[],
   liabilities: number
 ) {
-  const totalAssets = calculateTotalAssets(assets);
-
-  return totalAssets - liabilities;
+  return calculateTotalAssets(assets) - liabilities;
 }

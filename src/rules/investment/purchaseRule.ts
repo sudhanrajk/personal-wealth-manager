@@ -2,54 +2,60 @@ import { Asset } from "../../types/asset";
 import { LedgerEntry } from "../../types/ledger";
 import { Transaction } from "../../types/transaction";
 
-import {
-  debitAsset,
-  creditAsset,
-} from "../../postingEngine/postAsset";
-
-import {
-  postDebit,
-  postCredit,
-} from "../../postingEngine/postLedger";
-
 export function purchaseRule(
   transaction: Transaction,
   assets: Asset[],
   ledger: LedgerEntry[],
 ) {
-  debitAsset(
-    assets,
-    transaction.fromAssetName,
-    transaction.amount,
+  const fromAsset = assets.find(
+    (asset) => asset.assetName === transaction.fromAssetName,
   );
 
-  creditAsset(
-    assets,
-    transaction.toAssetName,
-    transaction.amount,
+  const toAsset = assets.find(
+    (asset) => asset.assetName === transaction.toAssetName,
   );
 
-  const from = assets.find(
-    (a) => a.assetName === transaction.fromAssetName,
-  );
+  if (fromAsset) {
+    fromAsset.currentValue =
+      fromAsset.currentValue - transaction.amount;
 
-  const to = assets.find(
-    (a) => a.assetName === transaction.toAssetName,
-  );
+    ledger.push({
+      id: crypto.randomUUID(),
+      transactionId: transaction.id,
+      entryDate: transaction.transactionDate,
+      assetGroup: fromAsset.assetGroup,
+      assetType: fromAsset.assetType,
+      assetName: fromAsset.assetName,
+      narration: transaction.remarks,
+      debit: transaction.amount,
+      credit: 0,
+      balance: fromAsset.currentValue,
+      status: "Created",
+      createdAt: transaction.createdAt,
+      updatedAt: transaction.updatedAt,
+      deletedAt: transaction.deletedAt,
+    });
+  }
 
-  if (from)
-    postDebit(
-      ledger,
-      transaction,
-      from.assetName,
-      from.currentBalance,
-    );
+  if (toAsset) {
+    toAsset.currentValue =
+      toAsset.currentValue + transaction.amount;
 
-  if (to)
-    postCredit(
-      ledger,
-      transaction,
-      to.assetName,
-      to.currentBalance,
-    );
+    ledger.push({
+      id: crypto.randomUUID(),
+      transactionId: transaction.id,
+      entryDate: transaction.transactionDate,
+      assetGroup: toAsset.assetGroup,
+      assetType: toAsset.assetType,
+      assetName: toAsset.assetName,
+      narration: transaction.remarks,
+      debit: 0,
+      credit: transaction.amount,
+      balance: toAsset.currentValue,
+      status: "Created",
+      createdAt: transaction.createdAt,
+      updatedAt: transaction.updatedAt,
+      deletedAt: transaction.deletedAt,
+    });
+  }
 }

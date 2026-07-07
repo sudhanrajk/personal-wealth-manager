@@ -1,134 +1,168 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Business } from "../../types/business";
+import { Asset } from "../../types/asset";
+import { ASSET_TYPES } from "../../constants/asset";
 
 type Props = {
-  businesses: Business[];
-  onEdit: (business: Business) => void;
+  assets: Asset[];
+  onEdit: (asset: Asset) => void;
   onDelete: (id: string) => void;
 };
 
-export default function BusinessTable({ businesses, onEdit, onDelete }: Props) {
+export default function BusinessTable({ assets, onEdit, onDelete }: Props) {
+  const businesses = useMemo(
+    () => assets.filter((asset) => asset.assetGroup === "Business"),
+    [assets],
+  );
+
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
-  const [sortBy, setSortBy] = useState("name");
+  const [sortBy, setSortBy] = useState("assetName");
 
   const filteredBusinesses = useMemo(() => {
-    const data = [...businesses].filter((business) => {
-      const matchesSearch =
-        business.businessName.toLowerCase().includes(search.toLowerCase()) ||
-        business.businessType.toLowerCase().includes(search.toLowerCase());
+    const filtered = businesses.filter((asset) => {
+      const matchesSearch = asset.assetName
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
       const matchesType =
-        typeFilter === "All" || business.businessType === typeFilter;
+        typeFilter === "All" || asset.assetType === typeFilter;
 
       return matchesSearch && matchesType;
     });
 
     switch (sortBy) {
-      case "type":
-        data.sort((a, b) => a.businessType.localeCompare(b.businessType));
+      case "assetType":
+        filtered.sort((a, b) => a.assetType.localeCompare(b.assetType));
         break;
 
-      case "date":
-        data.sort((a, b) => a.startDate.localeCompare(b.startDate));
+      case "openingDate":
+        filtered.sort((a, b) => a.openingDate.localeCompare(b.openingDate));
+        break;
+
+      case "currentValue":
+        filtered.sort((a, b) => b.currentValue - a.currentValue);
         break;
 
       default:
-        data.sort((a, b) => a.businessName.localeCompare(b.businessName));
+        filtered.sort((a, b) => a.assetName.localeCompare(b.assetName));
     }
 
-    return data;
+    return filtered;
   }, [businesses, search, typeFilter, sortBy]);
 
   return (
-    <div className="mt-8 rounded-lg border bg-white p-5 shadow-sm">
-      <h2 className="text-4xl font-bold mb-4">Businesses</h2>
+    <div className="mt-6 rounded-lg border bg-white p-6 shadow-sm">
+      <div className="mb-6 flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Businesses</h2>
 
-      <div className="grid md:grid-cols-3 gap-3 mb-5">
+        <span className="text-sm text-gray-500">
+          {filteredBusinesses.length} Businesses
+        </span>
+      </div>
+
+      {/* Toolbar */}
+
+      <div className="mb-6 grid gap-4 md:grid-cols-3">
         <input
-          className="border rounded p-2"
+          className="rounded border p-2"
           placeholder="Search..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
 
         <select
-          className="border rounded p-2"
+          className="rounded border p-2"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
         >
-          <option>All</option>
-          <option>Finance</option>
-          <option>Solar</option>
-          <option>Real Estate</option>
+          <option value="All">All Types</option>
+
+          {ASSET_TYPES.Business.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
         </select>
 
         <select
-          className="border rounded p-2"
+          className="rounded border p-2"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
         >
-          <option value="name">Sort : Name</option>
-          <option value="type">Sort : Type</option>
-          <option value="date">Sort : Start Date</option>
+          <option value="assetName">Sort by Name</option>
+
+          <option value="assetType">Sort by Type</option>
+
+          <option value="openingDate">Sort by Opening Date</option>
+
+          <option value="currentValue">Sort by Current Value</option>
         </select>
       </div>
 
-      <table className="w-full border-collapse border">
-        <thead className="bg-gray-100">
-          <tr>
-            <th className="border p-2">Business</th>
-            <th className="border p-2">Type</th>
-            <th className="border p-2">Start Date</th>
-            <th className="border p-2">Status</th>
-            <th className="border p-2">Actions</th>
-          </tr>
-        </thead>
+      {/* Table */}
 
-        <tbody>
-          {filteredBusinesses.map((business) => (
-            <tr key={business.id}>
-              <td className="border p-2">{business.businessName}</td>
+      <div className="overflow-x-auto">
+        <table className="min-w-full border-collapse">
+          <thead>
+            <tr className="border-b bg-gray-100">
+              <th className="p-3 text-left">Business</th>
 
-              <td className="border p-2">{business.businessType}</td>
+              <th className="p-3 text-left">Type</th>
 
-              <td className="border p-2">{business.startDate}</td>
+              <th className="p-3 text-right">Current Value</th>
 
-              <td className="border p-2">{business.status}</td>
+              <th className="p-3 text-left">Opening Date</th>
 
-              <td className="border p-2 flex gap-2">
-                <button
-                  onClick={() => onEdit(business)}
-                  className="rounded bg-emerald-600 px-3 py-2 text-white hover:bg-emerald-700"
-                >
-                  Edit
-                </button>
+              <th className="p-3 text-center">Status</th>
 
-                <button
-                  onClick={() => onDelete(business.id)}
-                  className="rounded bg-red-600 px-3 py-2 text-white hover:bg-red-700"
-                >
-                  Delete
-                </button>
-              </td>
+              <th className="p-3 text-center">Actions</th>
             </tr>
-          ))}
+          </thead>
 
-          {filteredBusinesses.length === 0 && (
-            <tr>
-              <td colSpan={5} className="text-center p-5 text-gray-500">
-                No businesses found.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+          <tbody>
+            {filteredBusinesses.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-10 text-center text-gray-500">
+                  No businesses found.
+                </td>
+              </tr>
+            ) : (
+              filteredBusinesses.map((asset) => (
+                <tr key={asset.id} className="border-b hover:bg-gray-50">
+                  <td className="p-3">{asset.assetName}</td>
 
-      <div className="mt-3 text-sm text-gray-500">
-        Showing {filteredBusinesses.length} business
-        {filteredBusinesses.length !== 1 ? "es" : ""}
+                  <td className="p-3">{asset.assetType}</td>
+
+                  <td className="p-3 text-right">
+                    ₹{asset.currentValue.toLocaleString("en-IN")}
+                  </td>
+
+                  <td className="p-3">{asset.openingDate}</td>
+
+                  <td className="p-3 text-center">{asset.status}</td>
+
+                  <td className="p-3 text-center">
+                    <button
+                      onClick={() => onEdit(asset)}
+                      className="mr-2 rounded-md bg-green-600 px-3 py-1 text-sm text-white hover:bg-green-700"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      onClick={() => onDelete(asset.id)}
+                      className="rounded-md bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

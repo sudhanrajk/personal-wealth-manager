@@ -1,93 +1,149 @@
 import { Asset } from "../types/asset";
-import { Transaction } from "../types/transaction";
 import { LedgerEntry } from "../types/ledger";
+import { Transaction } from "../types/transaction";
 
-type Result = {
+export type PostingResult = {
   assets: Asset[];
-  transactions: Transaction[];
   ledger: LedgerEntry[];
 };
+
+function getLedgerStatus(transaction: Transaction): LedgerEntry["status"] {
+  if (transaction.status === "Deleted") {
+    return "Deleted";
+  }
+
+  if (
+    transaction.createdAt &&
+    transaction.updatedAt &&
+    transaction.createdAt !== transaction.updatedAt
+  ) {
+    return "Edited";
+  }
+
+  return "Created";
+}
+
+function applyDebit(
+  assets: Asset[],
+  assetName: string,
+  amount: number,
+): Asset[] {
+  return assets.map((asset) =>
+    asset.assetName === assetName
+      ? {
+          ...asset,
+          currentValue: asset.currentValue - amount,
+        }
+      : asset,
+  );
+}
+
+function applyCredit(
+  assets: Asset[],
+  assetName: string,
+  amount: number,
+): Asset[] {
+  return assets.map((asset) =>
+    asset.assetName === assetName
+      ? {
+          ...asset,
+          currentValue: asset.currentValue + amount,
+        }
+      : asset,
+  );
+}
+
+function createLedgerEntry(
+  transaction: Transaction,
+  assets: Asset[],
+  assetName: string,
+  debit: number,
+  credit: number,
+): LedgerEntry {
+  const matchedAsset = assets.find((asset) => asset.assetName === assetName);
+
+  return {
+    id: crypto.randomUUID(),
+
+    transactionId: transaction.id,
+
+    entryDate: transaction.transactionDate,
+
+    assetGroup: matchedAsset?.assetGroup ?? transaction.module,
+
+    assetType: matchedAsset?.assetType ?? "",
+
+    assetName,
+
+    narration: transaction.remarks || transaction.transactionType,
+
+    debit,
+
+    credit,
+
+    balance: 0,
+
+    status: getLedgerStatus(transaction),
+
+    createdAt: transaction.createdAt,
+
+    updatedAt: transaction.updatedAt,
+
+    deletedAt: transaction.deletedAt,
+  };
+}
 
 export function postTransaction(
   transaction: Transaction,
   assets: Asset[],
-  transactions: Transaction[],
   ledger: LedgerEntry[],
-): Result {
-  const updatedAssets = [...assets];
-
+  affectAssets = true,
+): PostingResult {
+  let updatedAssets = [...assets];
   const updatedLedger = [...ledger];
 
-  const from = updatedAssets.find(
-    (a) => a.assetName === transaction.fromAssetName,
-  );
+  if (transaction.fromAssetName) {
+    updatedLedger.push(
+      createLedgerEntry(
+        transaction,
+        updatedAssets,
+        transaction.fromAssetName,
+        transaction.amount,
+        0,
+      ),
+    );
 
-  const to = updatedAssets.find(
-    (a) => a.assetName === transaction.toAssetName,
-  );
-
-  //--------------------------------------------------
-  // Asset Posting
-  //--------------------------------------------------
-
-  switch (transaction.transactionType) {
-    case "Transfer":
-    case "Purchase":
-    case "Investment":
-    case "Loan Given":
-    case "Sale":
-    case "Loan Received":
-      if (from) from.currentBalance -= transaction.amount;
-      if (to) to.currentBalance += transaction.amount;
-      break;
-
-    case "Expense":
-      if (from) from.currentBalance -= transaction.amount;
-      break;
-
-    case "Income":
-      if (to) to.currentBalance += transaction.amount;
-      break;
-
-    case "Interest Received":
-      if (from) from.currentBalance -= transaction.amount;
-      if (to) to.currentBalance += transaction.amount;
-      break;
+    if (affectAssets) {
+      updatedAssets = applyDebit(
+        updatedAssets,
+        transaction.fromAssetName,
+        transaction.amount,
+      );
+    }
   }
 
-  //--------------------------------------------------
-  // Ledger Posting
-  //--------------------------------------------------
+  if (transaction.toAssetName) {
+    updatedLedger.push(
+      createLedgerEntry(
+        transaction,
+        updatedAssets,
+        transaction.toAssetName,
+        0,
+        transaction.amount,
+      ),
+    );
 
-  if (from) {
-    updatedLedger.push({
-      id: crypto.randomUUID(),
-      transactionId: transaction.id,
-      date: transaction.transactionDate,
-      assetName: from.assetName,
-      debit: transaction.amount,
-      credit: 0,
-      balance: from.currentBalance,
-      narration: transaction.transactionType,
-    });
-  }
-
-  if (to) {
-    updatedLedger.push({
-      id: crypto.randomUUID(),
-      transactionId: transaction.id,
-      date: transaction.transactionDate,
-      assetName: to.assetName,
-      debit: 0,
-      credit: transaction.amount,
-      balance: to.currentBalance,
-      narration: transaction.transactionType,
-    });
+    if (affectAssets) {
+      updatedAssets = applyCredit(
+        updatedAssets,
+        transaction.toAssetName,
+        transaction.amount,
+      );
+    }
   }
 
   return {
     assets: updatedAssets,
-    transactions: [...transactions, transaction],
     ledger: updatedLedger,
   };
 }

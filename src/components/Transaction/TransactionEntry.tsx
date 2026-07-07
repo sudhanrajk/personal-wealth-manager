@@ -1,152 +1,114 @@
 "use client";
 
-import { useState } from "react";
 import { Transaction } from "../../types/transaction";
-import { transactionMasters } from "../../constants/transactionCatalog";
-import { transactionRules } from "../../rules/transactionRules";
-import { postTransaction } from "../../postingEngine/postTransaction";
 import { Asset } from "../../types/asset";
-import { LedgerEntry } from "../../types/ledger";
+import { transactionMasters } from "../../constants/transactionCatalog";
+import {
+  getAllowedAssetNames,
+  getTransactionRule,
+} from "../../rules/transactionRules";
 
 type Props = {
+  transaction: Transaction;
+  setTransaction: React.Dispatch<React.SetStateAction<Transaction>>;
   assets: Asset[];
-  setAssets: React.Dispatch<React.SetStateAction<Asset[]>>;
-
-  transactions: Transaction[];
-  setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>;
-
-  assetNames: string[];
-
-  ledger: LedgerEntry[];
-
-  setLedger: React.Dispatch<React.SetStateAction<LedgerEntry[]>>;
+  onSave: () => void;
+  onClear: () => void;
 };
 
 export default function TransactionEntry({
+  transaction,
+  setTransaction,
   assets,
-  setAssets,
-  transactions,
-  setTransactions,
-  assetNames,
-  ledger,
-  setLedger,
+  onSave,
+  onClear,
 }: Props) {
-  const [transactionDate, setTransactionDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
+  const activeAssets = assets.filter(
+  (asset) => asset.status === "Active",
+);
 
-  const [module, setModule] = useState<
-    "Personal" | "Business" | "Investment" | "Other"
-  >("Personal");
+  const businessTypes = [
+    ...new Set(
+      activeAssets
+        .filter((asset) => asset.assetGroup === "Business")
+        .map((asset) => asset.assetType),
+    ),
+  ];
 
-  const [businessType, setBusinessType] = useState("");
-
-  const [investmentType, setInvestmentType] = useState("");
-
-  const [transactionType, setTransactionType] = useState("");
-
-  const [category, setCategory] = useState("");
-
-  const [fromAssetName, setFromAssetName] = useState("");
-
-  const [toAssetName, setToAssetName] = useState("");
-
-  const [amount, setAmount] = useState("");
-
-  const [remarks, setRemarks] = useState("");
-
-  const addTransaction = () => {
-    if (!transactionDate || !amount) return;
-
-    const newTransaction: Transaction = {
-      id: crypto.randomUUID(),
-
-      module,
-
-      transactionDate,
-
-      transactionType,
-
-      fromAssetName,
-
-      toAssetName,
-
-      category,
-
-      amount: Number(amount),
-
-      remarks,
-
-      createdAt: new Date().toISOString(),
-    };
-
-    const result = postTransaction(newTransaction, assets, transactions, ledger);
-
-    setAssets(result.assets);
-
-    setTransactions(result.transactions);
-
-    setLedger(result.ledger);
-
-    setTransactionDate(new Date().toISOString().split("T")[0]);
-    setTransactionType("Expense");
-    setFromAssetName("");
-    setToAssetName("");
-    setCategory("");
-    setAmount("");
-    setRemarks("");
-  };
+  const investmentTypes = [
+    ...new Set(
+      activeAssets
+        .filter((asset) => asset.assetGroup === "Investment")
+        .map((asset) => asset.assetType),
+    ),
+  ];
 
   let transactionTypes: string[] = [];
   let categories: string[] = [];
-  const rule =
-    transactionRules[transactionType as keyof typeof transactionRules];
-  if (module === "Personal") {
+
+  const rule = getTransactionRule(transaction);
+
+const fromAssetNames = getAllowedAssetNames(
+  transaction,
+  assets,
+  "from",
+);
+
+const toAssetNames = getAllowedAssetNames(
+  transaction,
+  assets,
+  "to",
+);
+
+  if (transaction.module === "Personal") {
     transactionTypes = Object.keys(
       transactionMasters.Personal.transactionTypes,
     );
 
-    if (transactionType) {
+    if (transaction.transactionType) {
       categories =
         transactionMasters.Personal.transactionTypes[
-          transactionType as keyof typeof transactionMasters.Personal.transactionTypes
+          transaction.transactionType as keyof typeof transactionMasters.Personal.transactionTypes
         ];
     }
   }
 
-  if (module === "Business" && businessType) {
+  if (transaction.module === "Business" && transaction.businessType) {
     const business =
       transactionMasters.Business.transactionTypes[
-        businessType as keyof typeof transactionMasters.Business.transactionTypes
+        transaction.businessType as keyof typeof transactionMasters.Business.transactionTypes
       ];
 
     transactionTypes = Object.keys(business);
 
-    if (transactionType) {
-      categories = business[transactionType as keyof typeof business] || [];
+    if (transaction.transactionType) {
+      categories =
+        business[transaction.transactionType as keyof typeof business] || [];
     }
   }
 
-  if (module === "Investment" && investmentType) {
+  if (transaction.module === "Investment" && transaction.investmentType) {
     const investment =
       transactionMasters.Investment.transactionTypes[
-        investmentType as keyof typeof transactionMasters.Investment.transactionTypes
+        transaction.investmentType as keyof typeof transactionMasters.Investment.transactionTypes
       ];
 
     transactionTypes = Object.keys(investment);
 
-    if (transactionType) {
-      categories = investment[transactionType as keyof typeof investment] || [];
+    if (transaction.transactionType) {
+      categories =
+        investment[transaction.transactionType as keyof typeof investment] ||
+        [];
     }
   }
 
-  if (module === "Other") {
+  if (transaction.module === "Other") {
     transactionTypes = Object.keys(transactionMasters.Other.transactionTypes);
 
-    if (transactionType) {
+    if (transaction.transactionType) {
       categories =
         transactionMasters.Other.transactionTypes[
-          transactionType as keyof typeof transactionMasters.Other.transactionTypes
+          transaction.transactionType as keyof typeof transactionMasters.Other.transactionTypes
         ];
     }
   }
@@ -158,27 +120,30 @@ export default function TransactionEntry({
       <div className="grid grid-cols-7 gap-3">
         <input
           type="date"
-          value={transactionDate}
-          onChange={(e) => setTransactionDate(e.target.value)}
+          value={transaction.transactionDate}
+          onChange={(e) =>
+            setTransaction({
+              ...transaction,
+              transactionDate: e.target.value,
+            })
+          }
           className="border p-2"
         />
 
         <select
-          value={module}
-          onChange={(e) => {
-            setModule(
-              e.target.value as
-                | "Personal"
-                | "Business"
-                | "Investment"
-                | "Other",
-            );
-
-            setBusinessType("");
-            setInvestmentType("");
-            setTransactionType("");
-            setCategory("");
-          }}
+          value={transaction.module}
+          onChange={(e) =>
+            setTransaction({
+              ...transaction,
+              module: e.target.value as Transaction["module"],
+              businessType: "",
+              investmentType: "",
+              transactionType: "",
+              category: "",
+              fromAssetName: "",
+              toAssetName: "",
+            })
+          }
           className="border p-2"
         >
           <option>Personal</option>
@@ -187,58 +152,82 @@ export default function TransactionEntry({
           <option>Other</option>
         </select>
 
-        {module === "Business" && (
+        {transaction.module === "Business" && (
           <select
-            value={businessType}
-            onChange={(e) => {
-              setBusinessType(e.target.value);
-              setTransactionType("");
-            }}
+            value={transaction.businessType}
+            onChange={(e) =>
+              setTransaction({
+                ...transaction,
+                businessType: e.target.value,
+                transactionType: "",
+                category: "",
+              })
+            }
             className="border p-2"
           >
             <option value="">Business Type</option>
 
-            {transactionMasters.Business.businessTypes.map((item) => (
-              <option key={item}>{item}</option>
+            {businessTypes.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
             ))}
           </select>
         )}
 
-        {module === "Investment" && (
+        {transaction.module === "Investment" && (
           <select
-            value={investmentType}
-            onChange={(e) => {
-              setInvestmentType(e.target.value);
-              setTransactionType("");
-            }}
+            value={transaction.investmentType}
+            onChange={(e) =>
+              setTransaction({
+                ...transaction,
+                investmentType: e.target.value,
+                transactionType: "",
+                category: "",
+              })
+            }
             className="border p-2"
           >
             <option value="">Investment Type</option>
 
-            {transactionMasters.Investment.investmentTypes.map((item) => (
-              <option key={item}>{item}</option>
+            {investmentTypes.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
             ))}
           </select>
         )}
 
         <select
-          value={transactionType}
-          onChange={(e) => {
-            setTransactionType(e.target.value);
-            setCategory("");
-          }}
+          value={transaction.transactionType}
+          onChange={(e) =>
+            setTransaction({
+              ...transaction,
+              transactionType: e.target.value,
+              category: "",
+              fromAssetName: "",
+              toAssetName: "",
+            })
+          }
           className="border p-2"
         >
           <option value="">Transaction Type</option>
 
           {transactionTypes.map((item) => (
-            <option key={item}>{item}</option>
+            <option key={item} value={item}>
+              {item}
+            </option>
           ))}
         </select>
 
         <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          value={transaction.category}
+          onChange={(e) =>
+            setTransaction({
+              ...transaction,
+              category: e.target.value,
+            })
+          }
           className="border p-2"
         >
           <option value="">Category</option>
@@ -250,33 +239,43 @@ export default function TransactionEntry({
           ))}
         </select>
 
-        {rule?.requireFrom && (
+        {rule.requireFrom && (
           <select
-            value={fromAssetName}
-            onChange={(e) => setFromAssetName(e.target.value)}
+            value={transaction.fromAssetName}
+            onChange={(e) =>
+              setTransaction({
+                ...transaction,
+                fromAssetName: e.target.value,
+              })
+            }
             className="border p-2"
           >
             <option value="">From Asset</option>
 
-            {assetNames.map((asset) => (
-              <option key={asset} value={asset}>
-                {asset}
+            {fromAssetNames.map((assetName) => (
+              <option key={assetName} value={assetName}>
+                {assetName}
               </option>
             ))}
           </select>
         )}
 
-        {rule?.requireTo && (
+        {rule.requireTo && (
           <select
-            value={toAssetName}
-            onChange={(e) => setToAssetName(e.target.value)}
+            value={transaction.toAssetName}
+            onChange={(e) =>
+              setTransaction({
+                ...transaction,
+                toAssetName: e.target.value,
+              })
+            }
             className="border p-2"
           >
             <option value="">To Asset</option>
 
-            {assetNames.map((asset) => (
-              <option key={asset} value={asset}>
-                {asset}
+            {toAssetNames.map((assetName) => (
+              <option key={assetName} value={assetName}>
+                {assetName}
               </option>
             ))}
           </select>
@@ -285,64 +284,44 @@ export default function TransactionEntry({
         <input
           type="number"
           placeholder="Amount"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          value={transaction.amount || ""}
+          onChange={(e) =>
+            setTransaction({
+              ...transaction,
+              amount: Number(e.target.value),
+            })
+          }
           className="border p-2"
         />
 
         <input
           type="text"
           placeholder="Remarks"
-          value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
+          value={transaction.remarks}
+          onChange={(e) =>
+            setTransaction({
+              ...transaction,
+              remarks: e.target.value,
+            })
+          }
           className="border p-2"
         />
       </div>
-      <button
-        onClick={addTransaction}
-        className="mt-4 rounded bg-blue-600 px-4 py-2 text-white"
-      >
-        Add Transaction
-      </button>
 
-      <div className="mt-6">
-        <h3 className="mb-3 text-xl font-bold">Transactions</h3>
+      <div className="mt-6 flex gap-3">
+        <button
+          onClick={onSave}
+          className="rounded-md bg-blue-600 px-5 py-2 font-semibold text-white shadow transition hover:bg-blue-700"
+        >
+          {transaction.id ? "Update Transaction" : "Add Transaction"}
+        </button>
 
-        <table className="w-full border-collapse border">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>From</th>
-              <th>To</th>
-              <th>Category</th>
-              <th>Amount</th>
-              <th>Remarks</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {transactions.map((txn) => (
-              <tr key={txn.id}>
-                <td className="border p-2">{txn.transactionDate}</td>
-
-                <td className="border p-2">{txn.transactionType}</td>
-
-                <td className="border p-2">{txn.fromAssetName}</td>
-
-                <td className="border p-2">{txn.toAssetName}</td>
-
-                <td className="border p-2">{txn.category}</td>
-
-                <td className="border p-2">
-                  ₹{txn.amount.toLocaleString("en-IN")}
-                </td>
-
-                <td className="border p-2">{txn.remarks}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <button
+          onClick={onClear}
+          className="rounded-md bg-gray-600 px-5 py-2 font-semibold text-white shadow transition hover:bg-gray-700"
+        >
+          Clear
+        </button>
       </div>
     </div>
   );
