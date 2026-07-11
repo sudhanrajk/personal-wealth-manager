@@ -5,65 +5,50 @@ type AssetSummaryProps = {
   assets: Asset[];
 };
 
-export default function AssetSummary({
-  assets,
-}: AssetSummaryProps) {
-  const totalAssets = assets.length;
+export default function AssetSummary({ assets }: AssetSummaryProps) {
+  const activeAssets = assets.filter((asset) => asset.status === "Active");
+  const closedAssets = assets.filter((asset) => asset.status === "Closed");
 
-  const personalAssets = assets.filter(
-    (asset) => asset.assetGroup === "Personal"
+  const personalAssets = activeAssets.filter(
+    (asset) => asset.assetGroup === "Personal",
   ).length;
 
-  const businessAssets = assets.filter(
-    (asset) => asset.assetGroup === "Business"
+  const businessAssets = activeAssets.filter(
+    (asset) => asset.assetGroup === "Business",
   ).length;
 
-  const investmentAssets = assets.filter(
-    (asset) => asset.assetGroup === "Investment"
+  const investmentAssets = activeAssets.filter(
+    (asset) => asset.assetGroup === "Investment",
   ).length;
 
-  const otherAssets = assets.filter(
-    (asset) => asset.assetGroup === "Other"
+  const otherAssets = activeAssets.filter(
+    (asset) => asset.assetGroup === "Other",
   ).length;
 
-  const totalValue = assets.reduce(
+  const totalValue = activeAssets.reduce(
     (sum, asset) => sum + asset.currentValue,
-    0
+    0,
   );
 
   return (
     <div className="mt-6 grid gap-4 md:grid-cols-6">
+      <SummaryCard title="Total Assets" value={assets.length} />
+
+      <SummaryCard title="Active" value={activeAssets.length} />
+
+      <SummaryCard title="Closed" value={closedAssets.length} />
+
+      <SummaryCard title="Personal" value={personalAssets} />
 
       <SummaryCard
-        title="Total Assets"
-        value={totalAssets}
+        title="Business / Investment / Other"
+        value={`${businessAssets} / ${investmentAssets} / ${otherAssets}`}
       />
 
       <SummaryCard
-        title="Personal"
-        value={personalAssets}
-      />
-
-      <SummaryCard
-        title="Business"
-        value={businessAssets}
-      />
-
-      <SummaryCard
-        title="Investment"
-        value={investmentAssets}
-      />
-
-      <SummaryCard
-        title="Other"
-        value={otherAssets}
-      />
-
-      <SummaryCard
-        title="Total Value"
+        title="Current Value"
         value={`₹${totalValue.toLocaleString("en-IN")}`}
       />
-
     </div>
   );
 }

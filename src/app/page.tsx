@@ -3,7 +3,7 @@
 "use client";
 
 import DashboardCard from "../components/Dashboard/DashboardCard";
-
+import { getPrimaryButtonClass, getTabClass } from "../constants/theme";
 import { Asset } from "../types/asset";
 import AssetEntry from "../components/Asset/AssetEntry";
 import AssetSummary from "../components/Asset/AssetSummary";
@@ -34,13 +34,44 @@ import {
 import { LedgerEntry } from "../types/ledger";
 import LedgerView from "../components/Ledger/LedgerView";
 
+import { DueItem } from "../types/due";
+import { DEFAULT_DUE } from "../constants/due";
+import DueEntry from "../components/Dues/DueEntry";
+import DueSummary from "../components/Dues/DueSummary";
+import DueTable from "../components/Dues/DueTable";
+import DueAlertPanel from "../components/Dues/DueAlertPanel";
+import DueSettlementEntry, {
+  DueSettlementData,
+} from "../components/Dues/DueSettlementEntry";
+import { getFollowingDueDate } from "../utils/dueCalculations";
+import {
+  saveDueItem,
+  deleteDueItem,
+  settleDueItem,
+} from "../controllers/dueController";
+import { Liability } from "../types/liability";
+import { DEFAULT_LIABILITY } from "../constants/liability";
+import LiabilityEntry from "../components/Liability/LiabilityEntry";
+import LiabilitySummary from "../components/Liability/LiabilitySummary";
+import LiabilityTable from "../components/Liability/LiabilityTable";
+import {
+  saveLiability,
+  deleteLiability,
+} from "../controllers/liabilityController";
+
+import ReportsView from "../components/Reports/ReportsView";
+
 import {
   FaChartPie,
   FaWallet,
   FaExchangeAlt,
   FaHandHoldingUsd,
   FaChartLine,
+  FaBell,
+  FaCreditCard,
+  FaFileAlt,
 } from "react-icons/fa";
+
 import { useState, useEffect } from "react";
 import {
   calculateTotalAssets,
@@ -50,6 +81,10 @@ import {
   calculateOtherAssets,
   calculatePersonalAssets,
 } from "../utils/calculations";
+
+function getCurrentMonth() {
+  return new Date().toISOString().slice(0, 7);
+}
 
 export default function Home() {
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -66,28 +101,47 @@ export default function Home() {
   const [showAssetEntry, setShowAssetEntry] = useState(false);
   const [showBusinessEntry, setShowBusinessEntry] = useState(false);
   const [showInvestmentEntry, setShowInvestmentEntry] = useState(false);
+  const [liabilities, setLiabilities] = useState<Liability[]>([]);
+  const [liability, setLiability] = useState<Liability>(DEFAULT_LIABILITY);
+  const [showLiabilityEntry, setShowLiabilityEntry] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [transaction, setTransaction] =
     useState<Transaction>(DEFAULT_TRANSACTION);
   const [showTransactionEntry, setShowTransactionEntry] = useState(false);
+  const [transactionMonthFilter, setTransactionMonthFilter] =
+    useState(getCurrentMonth());
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-
+  const [dueItems, setDueItems] = useState<DueItem[]>([]);
+  const [dueItem, setDueItem] = useState<DueItem>(DEFAULT_DUE);
+  const [showDueEntry, setShowDueEntry] = useState(false);
+  const [dueMonthFilter, setDueMonthFilter] = useState(getCurrentMonth());
+  const [selectedDueForSettlement, setSelectedDueForSettlement] =
+    useState<DueItem | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [activeTab, setActiveTab] = useState("dashboard");
 
   useEffect(() => {
     const savedAssets = localStorage.getItem("assets");
+    const savedLiabilities = localStorage.getItem("liabilities");
     const savedTransactions = localStorage.getItem("transactions");
     const savedLedger = localStorage.getItem("ledger");
+    const savedDueItems = localStorage.getItem("dueItems");
 
     const assetsData = savedAssets ? JSON.parse(savedAssets) : [];
+    const liabilitiesData = savedLiabilities
+      ? JSON.parse(savedLiabilities)
+      : [];
     const transactionData = savedTransactions
       ? JSON.parse(savedTransactions)
       : [];
     const ledgerData = savedLedger ? JSON.parse(savedLedger) : [];
+    const dueItemsData = savedDueItems ? JSON.parse(savedDueItems) : [];
 
     setAssets(assetsData);
+    setLiabilities(liabilitiesData);
     setTransactions(transactionData);
     setLedger(ledgerData);
+    setDueItems(dueItemsData);
     setLoaded(true);
   }, []);
 
@@ -95,6 +149,11 @@ export default function Home() {
     if (!loaded) return;
     localStorage.setItem("assets", JSON.stringify(assets));
   }, [assets, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("liabilities", JSON.stringify(liabilities));
+  }, [liabilities, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -106,20 +165,53 @@ export default function Home() {
     localStorage.setItem("ledger", JSON.stringify(ledger));
   }, [ledger, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("dueItems", JSON.stringify(dueItems));
+  }, [dueItems, loaded]);
+
   const totalAssets = calculateTotalAssets(assets);
   const personalAssets = calculatePersonalAssets(assets);
   const businessAssets = calculateBusinessAssets(assets);
   const investmentAssets = calculateInvestmentAssets(assets);
   const otherAssets = calculateOtherAssets(assets);
-  const totalLiabilities = 0; // Placeholder for liabilities
+  const totalLiabilities = liabilities
+    .filter((item) => item.status === "Active")
+    .reduce((sum, item) => sum + item.currentBalance, 0);
   const netWorth = calculateNetWorth(assets, totalLiabilities);
-  const [activeTab, setActiveTab] = useState("dashboard");
+
+  const monthFilteredTransactions = transactions.filter((transaction) => {
+    if (transaction.status === "Deleted") {
+      return false;
+    }
+
+    if (!transactionMonthFilter) {
+      return true;
+    }
+
+    return transaction.transactionDate.startsWith(transactionMonthFilter);
+  });
+
+  const monthFilteredDueItems = dueItems.filter((dueItem) => {
+    if (!dueMonthFilter) {
+      return true;
+    }
+
+    const dueDate = dueItem.dueDate || dueItem.startDate;
+
+    return dueDate.startsWith(dueMonthFilter);
+  });
+
   if (!loaded) return null;
 
   function resetPWM() {
     // Assets
     setAsset(DEFAULT_ASSET);
     setAssets([]);
+
+    // Liabilities
+    setLiability(DEFAULT_LIABILITY);
+    setLiabilities([]);
 
     // Transactions
     setTransaction(DEFAULT_TRANSACTION);
@@ -128,11 +220,20 @@ export default function Home() {
     // Ledger
     setLedger([]);
 
+    // Dues
+    setDueItem(DEFAULT_DUE);
+    setDueItems([]);
+
     // UI
     setShowAssetEntry(false);
     setShowBusinessEntry(false);
     setShowInvestmentEntry(false);
+    setShowLiabilityEntry(false);
     setShowTransactionEntry(false);
+    setShowDueEntry(false);
+    setSelectedDueForSettlement(null);
+    setTransactionMonthFilter(getCurrentMonth());
+    setDueMonthFilter(getCurrentMonth());
   }
 
   function handleSaveAsset() {
@@ -159,13 +260,44 @@ export default function Home() {
     setShowAssetEntry(false);
   }
 
+  function handleSaveLiability() {
+    setLiabilities(saveLiability(liability, liabilities));
+
+    handleClearLiability();
+
+    setShowLiabilityEntry(false);
+  }
+
+  function handleEditLiability(liabilityToEdit: Liability) {
+    setLiability(liabilityToEdit);
+    setShowLiabilityEntry(true);
+  }
+
+  function handleDeleteLiability(id: string) {
+    if (!window.confirm("Are you sure you want to close this liability?")) {
+      return;
+    }
+
+    setLiabilities(deleteLiability(id, liabilities));
+  }
+
+  function handleClearLiability() {
+    setLiability(DEFAULT_LIABILITY);
+    setShowLiabilityEntry(false);
+  }
+
   function handleSaveTransaction() {
     try {
-      const result = saveTransaction(transaction, transactions, assets);
+      const result = saveTransaction(
+        transaction,
+        transactions,
+        assets,
+        liabilities,
+      );
 
       setTransactions(result.transactions);
       setAssets(result.assets);
-
+      setLiabilities(result.liabilities);
       setLedger(result.ledger);
 
       handleClearTransaction();
@@ -185,11 +317,16 @@ export default function Home() {
       return;
 
     try {
-      const result = deleteTransactionController(id, transactions, assets);
+      const result = deleteTransactionController(
+        id,
+        transactions,
+        assets,
+        liabilities,
+      );
 
       setTransactions(result.transactions);
       setAssets(result.assets);
-
+      setLiabilities(result.liabilities);
       setLedger(result.ledger);
     } catch (error) {
       alert((error as Error).message);
@@ -199,6 +336,225 @@ export default function Home() {
   function handleClearTransaction() {
     setTransaction(DEFAULT_TRANSACTION);
     setShowTransactionEntry(false);
+  }
+
+  function handleSaveDueItem() {
+    try {
+      setDueItems(saveDueItem(dueItem, dueItems));
+
+      handleClearDueItem();
+
+      setShowDueEntry(false);
+    } catch (error) {
+      alert((error as Error).message);
+    }
+  }
+
+  function handleEditDueItem(dueItemToEdit: DueItem) {
+    setDueItem(dueItemToEdit);
+    setShowDueEntry(true);
+  }
+
+  function handleDeleteDueItem(id: string) {
+    if (!window.confirm("Are you sure you want to close this due?")) {
+      return;
+    }
+
+    setDueItems(deleteDueItem(id, dueItems));
+  }
+
+  function handleClearDueItem() {
+    setDueItem(DEFAULT_DUE);
+    setShowDueEntry(false);
+  }
+
+  function handleStartDueSettlement(dueItemToSettle: DueItem) {
+    setSelectedDueForSettlement(dueItemToSettle);
+    setShowDueEntry(false);
+    setActiveTab("dues");
+  }
+
+  function handleCancelDueSettlement() {
+    setSelectedDueForSettlement(null);
+  }
+
+  function handleSettleDueItem(data: DueSettlementData) {
+    if (!selectedDueForSettlement) {
+      return;
+    }
+
+    const selectedLiabilityName =
+      data.toLiabilityName ||
+      selectedDueForSettlement.linkedLiabilityName ||
+      selectedDueForSettlement.linkedAssetName;
+
+    const linkedLiability = liabilities.find(
+      (liability) => liability.liabilityName === selectedLiabilityName,
+    );
+
+    const isLiabilityDue =
+      selectedDueForSettlement.module === "Liability" ||
+      Boolean(linkedLiability);
+
+    const linkedAsset = assets.find(
+      (asset) => asset.assetName === selectedDueForSettlement.linkedAssetName,
+    );
+
+    const title = selectedDueForSettlement.title.toLowerCase();
+
+    const isBusinessPrincipal =
+      selectedDueForSettlement.module === "Business" &&
+      title.includes("principal");
+
+    const isBusinessInterest =
+      selectedDueForSettlement.module === "Business" &&
+      title.includes("interest");
+
+    const isPersonalPayable =
+      selectedDueForSettlement.module === "Personal" &&
+      selectedDueForSettlement.dueType === "Payable";
+
+    const isPersonalReceivable =
+      selectedDueForSettlement.module === "Personal" &&
+      selectedDueForSettlement.dueType === "Receivable";
+
+    const settlementTransaction: Transaction = isLiabilityDue
+      ? {
+          ...DEFAULT_TRANSACTION,
+          module: "Liability",
+          liabilityType: linkedLiability?.liabilityType ?? "",
+          liabilityName: linkedLiability?.liabilityName ?? "",
+          transactionDate: data.paymentDate,
+          transactionType:
+            linkedLiability?.liabilityType === "Credit Card"
+              ? "Credit Card Payment"
+              : "EMI Payment",
+          category:
+            linkedLiability?.liabilityType === "Credit Card"
+              ? "Bill Payment"
+              : "Monthly EMI",
+          fromAssetName: data.fromAssetName,
+          toAssetName: "",
+          amount: data.amount,
+          principalAmount: data.principalAmount,
+          interestAmount: data.interestAmount,
+          remarks: data.remarks,
+        }
+      : isPersonalPayable
+        ? {
+            ...DEFAULT_TRANSACTION,
+            module: "Personal",
+            transactionDate: data.paymentDate,
+            transactionType: "Expense",
+            category: selectedDueForSettlement.title,
+            fromAssetName: data.fromAssetName,
+            toAssetName: "",
+            amount: data.amount,
+            principalAmount: 0,
+            interestAmount: 0,
+            remarks: data.remarks,
+          }
+        : isPersonalReceivable
+          ? {
+              ...DEFAULT_TRANSACTION,
+              module: "Personal",
+              transactionDate: data.paymentDate,
+              transactionType: "Income",
+              category: selectedDueForSettlement.title,
+              fromAssetName: "",
+              toAssetName: data.toAssetName,
+              amount: data.amount,
+              principalAmount: 0,
+              interestAmount: 0,
+              remarks: data.remarks,
+            }
+          : isBusinessPrincipal
+            ? {
+                ...DEFAULT_TRANSACTION,
+                module: "Business",
+                businessType: linkedAsset?.assetType ?? "",
+                transactionDate: data.paymentDate,
+                transactionType: "Principal Received",
+                category: "Part Payment",
+                fromAssetName:
+                  data.fromAssetName ||
+                  selectedDueForSettlement.linkedAssetName,
+                toAssetName: data.toAssetName,
+                amount: data.amount,
+                principalAmount: 0,
+                interestAmount: 0,
+                remarks: data.remarks,
+              }
+            : isBusinessInterest
+              ? {
+                  ...DEFAULT_TRANSACTION,
+                  module: "Business",
+                  businessType: linkedAsset?.assetType ?? "",
+                  transactionDate: data.paymentDate,
+                  transactionType: "Interest Received",
+                  category: selectedDueForSettlement.title,
+                  fromAssetName: "",
+                  toAssetName: data.toAssetName,
+                  amount: data.amount,
+                  principalAmount: 0,
+                  interestAmount: 0,
+                  remarks: data.remarks,
+                }
+              : {
+                  ...DEFAULT_TRANSACTION,
+                  module: selectedDueForSettlement.module,
+                  businessType:
+                    selectedDueForSettlement.module === "Business"
+                      ? (linkedAsset?.assetType ?? "")
+                      : "",
+                  investmentType:
+                    selectedDueForSettlement.module === "Investment"
+                      ? (linkedAsset?.assetType ?? "")
+                      : "",
+                  transactionDate: data.paymentDate,
+                  transactionType: "Due Settlement",
+                  category: selectedDueForSettlement.dueType,
+                  fromAssetName: data.fromAssetName,
+                  toAssetName: data.toAssetName,
+                  amount: data.amount,
+                  principalAmount: 0,
+                  interestAmount: 0,
+                  remarks: data.remarks,
+                };
+
+    try {
+      const transactionResult = saveTransaction(
+        settlementTransaction,
+        transactions,
+        assets,
+        liabilities,
+      );
+
+      const createdTransaction =
+        transactionResult.transactions[
+          transactionResult.transactions.length - 1
+        ];
+
+      const settledDueDate = getFollowingDueDate(selectedDueForSettlement);
+
+      setTransactions(transactionResult.transactions);
+      setAssets(transactionResult.assets);
+      setLiabilities(transactionResult.liabilities);
+      setLedger(transactionResult.ledger);
+
+      setDueItems(
+        settleDueItem(
+          selectedDueForSettlement.id,
+          dueItems,
+          settledDueDate,
+          createdTransaction?.id ?? "",
+        ),
+      );
+
+      setSelectedDueForSettlement(null);
+    } catch (error) {
+      alert((error as Error).message);
+    }
   }
 
   return (
@@ -215,7 +571,7 @@ export default function Home() {
           <p className="text-sm text-gray-500">Net Worth</p>
 
           <p className="text-2xl font-bold text-teal-600">
-            ₹{totalAssets.toLocaleString("en-IN")}
+            ₹{netWorth.toLocaleString("en-IN")}
           </p>
         </div>
       </div>
@@ -223,12 +579,7 @@ export default function Home() {
       <div className="sticky top-0 z-50 flex bg-white border-b shadow-sm">
         <button
           onClick={() => setActiveTab("dashboard")}
-          className={`relative px-8 py-3 text-sm font-semibold transition-all cursor-pointer
-      ${
-        activeTab === "dashboard"
-          ? "bg-black text-white shadow-lg scale-105"
-          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-      }`}
+          className={getTabClass(activeTab, "dashboard").replace("-ml-2", "")}
           style={{
             clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
           }}
@@ -241,12 +592,7 @@ export default function Home() {
 
         <button
           onClick={() => setActiveTab("assets")}
-          className={`relative -ml-2 px-8 py-3 text-sm font-semibold transition-all cursor-pointer
-      ${
-        activeTab === "assets"
-          ? "bg-purple-700 text-white shadow-lg scale-105"
-          : "bg-purple-100 text-gray-700 hover:bg-gray-200"
-      }`}
+          className={getTabClass(activeTab, "assets")}
           style={{
             clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
           }}
@@ -258,13 +604,21 @@ export default function Home() {
         </button>
 
         <button
+          onClick={() => setActiveTab("liabilities")}
+          className={getTabClass(activeTab, "liabilities")}
+          style={{
+            clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
+          }}
+        >
+          <>
+            <FaCreditCard className="mr-2" />
+            LIABILITIES
+          </>
+        </button>
+
+        <button
           onClick={() => setActiveTab("business")}
-          className={`relative -ml-2 px-8 py-3 text-sm font-semibold transition-all cursor-pointer
-      ${
-        activeTab === "business"
-          ? "bg-green-700 text-white shadow-lg scale-105"
-          : "bg-green-100 text-gray-700 hover:bg-gray-200"
-      }`}
+          className={getTabClass(activeTab, "business")}
           style={{
             clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
           }}
@@ -277,12 +631,7 @@ export default function Home() {
 
         <button
           onClick={() => setActiveTab("investments")}
-          className={`relative -ml-2 px-8 py-3 text-sm font-semibold transition-all cursor-pointer
-      ${
-        activeTab === "investments"
-          ? "bg-teal-700 text-white shadow-lg scale-105"
-          : "bg-teal-100 text-gray-700 hover:bg-gray-200"
-      }`}
+          className={getTabClass(activeTab, "investments")}
           style={{
             clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
           }}
@@ -292,15 +641,21 @@ export default function Home() {
             INVESTMENTS
           </>
         </button>
-
+        <button
+          onClick={() => setActiveTab("dues")}
+          className={getTabClass(activeTab, "dues")}
+          style={{
+            clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
+          }}
+        >
+          <>
+            <FaBell className="mr-2" />
+            DUES
+          </>
+        </button>
         <button
           onClick={() => setActiveTab("transactions")}
-          className={`relative -ml-2 px-8 py-3 text-sm font-semibold transition-all cursor-pointer
-      ${
-        activeTab === "transactions"
-          ? "bg-blue-700 text-white shadow-lg scale-105"
-          : "bg-blue-100 text-gray-700 hover:bg-gray-200"
-      }`}
+          className={getTabClass(activeTab, "transactions")}
           style={{
             clipPath: "polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)",
           }}
@@ -313,20 +668,27 @@ export default function Home() {
 
         <button
           onClick={() => setActiveTab("ledger")}
-          className={`relative -ml-2 px-8 py-3 text-sm font-semibold transition-all cursor-pointer
-    ${
-      activeTab === "ledger"
-        ? "bg-orange-700 text-white shadow-lg scale-105"
-        : "bg-orange-100 text-gray-700 hover:bg-gray-200"
-    }`}
+          className={getTabClass(activeTab, "ledger")}
           style={{
             clipPath: "polygon(12% 0%,100% 0%,88% 100%,0% 100%)",
           }}
         >
           LEDGER
         </button>
-      </div>
 
+        <button
+          onClick={() => setActiveTab("reports")}
+          className={getTabClass(activeTab, "reports")}
+          style={{
+            clipPath: "polygon(12% 0%,100% 0%,88% 100%,0% 100%)",
+          }}
+        >
+          <>
+            <FaFileAlt className="mr-2" />
+            REPORTS
+          </>
+        </button>
+      </div>
       {activeTab === "dashboard" && (
         <>
           <div className="grid gap-4 mb-6">
@@ -371,6 +733,10 @@ export default function Home() {
                 amount={`₹ ${otherAssets.toLocaleString("en-IN")}`}
               />
             </div>
+            <DueAlertPanel
+              dueItems={dueItems}
+              onOpenDues={() => setActiveTab("dues")}
+            />
             <button
               onClick={resetPWM}
               className="rounded bg-red-600 px-4 py-2 text-white"
@@ -384,21 +750,14 @@ export default function Home() {
       {activeTab === "assets" && (
         <>
           <AssetSummary assets={assets} />
-
-          <AssetTable
-            assets={assets}
-            onEdit={handleEditAsset}
-            onDelete={handleDeleteAsset}
-          />
           <div className="flex justify-end mt-4">
             <button
               onClick={() => setShowAssetEntry(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white font-semibold px-5 py-2 rounded-md shadow transition"
+              className={getPrimaryButtonClass("assets")}
             >
               + Add Asset
             </button>
           </div>
-
           {showAssetEntry && (
             <AssetEntry
               asset={asset}
@@ -407,22 +766,50 @@ export default function Home() {
               onClear={handleClearAsset}
             />
           )}
+          <AssetTable
+            assets={assets}
+            onEdit={handleEditAsset}
+            onDelete={handleDeleteAsset}
+          />
+        </>
+      )}
+
+      {activeTab === "liabilities" && (
+        <>
+          <LiabilitySummary liabilities={liabilities} />
+
+          <div className="mt-4 flex justify-end">
+            <button
+              onClick={() => {
+                setLiability(DEFAULT_LIABILITY);
+                setShowLiabilityEntry(true);
+              }}
+              className={getPrimaryButtonClass("liabilities")}
+            >
+              + Add Liability
+            </button>
+          </div>
+
+          {showLiabilityEntry && (
+            <LiabilityEntry
+              liability={liability}
+              setLiability={setLiability}
+              onSave={handleSaveLiability}
+              onClear={handleClearLiability}
+            />
+          )}
+
+          <LiabilityTable
+            liabilities={liabilities}
+            onEdit={handleEditLiability}
+            onDelete={handleDeleteLiability}
+          />
         </>
       )}
 
       {activeTab === "business" && (
         <>
           <BusinessSummary assets={assets} />
-
-          <BusinessTable
-            assets={assets}
-            onEdit={(asset) => {
-              setBusinessAsset(asset);
-              setShowBusinessEntry(true);
-            }}
-            onDelete={handleDeleteAsset}
-          />
-
           <div className="mt-4 flex justify-end">
             <button
               onClick={() => {
@@ -433,7 +820,7 @@ export default function Home() {
 
                 setShowBusinessEntry(true);
               }}
-              className="rounded-md bg-green-600 px-5 py-2 font-semibold text-white shadow transition hover:bg-green-700"
+              className={getPrimaryButtonClass("business")}
             >
               + Add Business
             </button>
@@ -463,22 +850,20 @@ export default function Home() {
               }}
             />
           )}
+          <BusinessTable
+            assets={assets}
+            onEdit={(asset) => {
+              setBusinessAsset(asset);
+              setShowBusinessEntry(true);
+            }}
+            onDelete={handleDeleteAsset}
+          />
         </>
       )}
 
       {activeTab === "investments" && (
         <>
           <InvestmentSummary assets={assets} />
-
-          <InvestmentTable
-            assets={assets}
-            onEdit={(asset) => {
-              setInvestmentAsset(asset);
-              setShowInvestmentEntry(true);
-            }}
-            onDelete={handleDeleteAsset}
-          />
-
           <div className="mt-4 flex justify-end">
             <button
               onClick={() => {
@@ -489,7 +874,7 @@ export default function Home() {
 
                 setShowInvestmentEntry(true);
               }}
-              className="rounded-md bg-teal-600 px-5 py-2 font-semibold text-white shadow transition hover:bg-teal-700"
+              className={getPrimaryButtonClass("investments")}
             >
               + Add Investment
             </button>
@@ -519,23 +904,130 @@ export default function Home() {
               }}
             />
           )}
+          <InvestmentTable
+            assets={assets}
+            onEdit={(asset) => {
+              setInvestmentAsset(asset);
+              setShowInvestmentEntry(true);
+            }}
+            onDelete={handleDeleteAsset}
+          />
+        </>
+      )}
+
+      {activeTab === "dues" && (
+        <>
+          <div className="mt-6 rounded-lg border bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-end gap-3 justify-end">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-600">
+                  Due Month
+                </label>
+
+                <input
+                  type="month"
+                  value={dueMonthFilter}
+                  onChange={(e) => setDueMonthFilter(e.target.value)}
+                  className="cursor-pointer rounded border p-2"
+                />
+              </div>
+
+              <button
+                onClick={() => setDueMonthFilter(getCurrentMonth())}
+                className={getPrimaryButtonClass("dues")}
+              >
+                This Month
+              </button>
+
+              <button
+                onClick={() => setDueMonthFilter("")}
+                className="cursor-pointer rounded bg-gray-600 px-4 py-2 text-sm font-semibold text-white"
+              >
+                All
+              </button>
+            </div>
+          </div>
+
+          <DueSummary dueItems={monthFilteredDueItems} />
+          {selectedDueForSettlement && (
+            <DueSettlementEntry
+              dueItem={selectedDueForSettlement}
+              assets={assets}
+              liabilities={liabilities}
+              onSettle={handleSettleDueItem}
+              onCancel={handleCancelDueSettlement}
+            />
+          )}
+          <div className="mt-4 flex justify-end">
+            <button
+              onClick={() => {
+                setDueItem(DEFAULT_DUE);
+                setShowDueEntry(true);
+              }}
+              className={getPrimaryButtonClass("dues")}
+            >
+              + Add Due
+            </button>
+          </div>
+
+          {showDueEntry && (
+            <DueEntry
+              dueItem={dueItem}
+              setDueItem={setDueItem}
+              assets={assets}
+              liabilities={liabilities}
+              onSave={handleSaveDueItem}
+              onClear={handleClearDueItem}
+            />
+          )}
+          <DueTable
+            dueItems={monthFilteredDueItems}
+            onEdit={handleEditDueItem}
+            onDelete={handleDeleteDueItem}
+            onSettle={handleStartDueSettlement}
+          />
         </>
       )}
 
       {activeTab === "transactions" && (
         <>
-          <TransactionSummary transactions={transactions} />
+          <div className="mt-6 rounded-lg border bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-end gap-3 justify-end">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-600">
+                  Transaction Month
+                </label>
 
-          <TransactionTable
-            transactions={transactions}
-            onEdit={handleEditTransaction}
-            onDelete={handleDeleteTransaction}
-          />
+                <input
+                  type="month"
+                  value={transactionMonthFilter}
+                  onChange={(e) => setTransactionMonthFilter(e.target.value)}
+                  className="rounded border p-2 cursor-pointer"
+                />
+              </div>
+
+              <button
+                onClick={() => setTransactionMonthFilter(getCurrentMonth())}
+                className={getPrimaryButtonClass("transactions")}
+              >
+                This Month
+              </button>
+
+              <button
+                onClick={() => setTransactionMonthFilter("")}
+                className="cursor-pointer rounded bg-gray-600 px-4 py-2 text-sm font-semibold text-white"
+              >
+                All
+              </button>
+            </div>
+          </div>
+
+          <TransactionSummary transactions={monthFilteredTransactions} />
 
           <div className="mt-4 flex justify-end">
             <button
               onClick={() => setShowTransactionEntry(true)}
-              className="rounded-md bg-blue-600 px-5 py-2 font-semibold text-white shadow transition hover:bg-blue-700"
+              className={getPrimaryButtonClass("transactions")}
             >
               + Add Transaction
             </button>
@@ -546,21 +1038,30 @@ export default function Home() {
               transaction={transaction}
               setTransaction={setTransaction}
               assets={assets}
+              liabilities={liabilities}
               onSave={handleSaveTransaction}
               onClear={handleClearTransaction}
             />
           )}
+
+          <TransactionTable
+            transactions={monthFilteredTransactions}
+            onEdit={handleEditTransaction}
+            onDelete={handleDeleteTransaction}
+          />
         </>
       )}
 
       {activeTab === "ledger" && <LedgerView ledger={ledger} />}
 
-      {activeTab === "finance" && (
-        <div className="rounded-lg border p-5">
-          <h2 className="text-2xl font-bold">Finance Module</h2>
-
-          <p className="mt-3">Loan Management Coming Soon...</p>
-        </div>
+      {activeTab === "reports" && (
+        <ReportsView
+          assets={assets}
+          liabilities={liabilities}
+          transactions={transactions}
+          ledger={ledger}
+          dueItems={dueItems}
+        />
       )}
     </main>
   );

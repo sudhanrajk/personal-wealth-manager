@@ -9,6 +9,10 @@ export const DEFAULT_TRANSACTION: Transaction = {
 
   investmentType: "",
 
+  liabilityType: "",
+
+  liabilityName: "",
+
   transactionDate: new Date().toISOString().split("T")[0],
 
   transactionType: "",
@@ -20,6 +24,10 @@ export const DEFAULT_TRANSACTION: Transaction = {
   toAssetName: "",
 
   amount: 0,
+
+  principalAmount: 0,
+
+  interestAmount: 0,
 
   remarks: "",
 

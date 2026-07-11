@@ -1,37 +1,55 @@
 import { Asset } from "../types/asset";
 
-export function exportAssetsToCSV(
-  assets: Asset[]
-) {
-  const headers = [
-    "Group",
-    "Type",
-    "Asset Name",
-    "Opening Balance",
-  ];
+type CsvValue = string | number | null | undefined;
 
-  const rows = assets.map((asset) => [
-    asset.assetGroup,
-    asset.assetType,
-    asset.assetName,
-    asset.openingBalance,
-  ]);
+function csvEscape(value: CsvValue) {
+  const text = String(value ?? "");
 
-  const csvContent = [
-    headers.join(","),
-    ...rows.map((row) => row.join(",")),
-  ].join("\n");
+  if (text.includes(",") || text.includes('"') || text.includes("\n")) {
+    return `"${text.replaceAll('"', '""')}"`;
+  }
 
-  const blob = new Blob(
-    [csvContent],
-    { type: "text/csv;charset=utf-8;" }
-  );
+  return text;
+}
 
+export function exportRowsToCSV(fileName: string, rows: CsvValue[][]) {
+  const csvContent = rows.map((row) => row.map(csvEscape).join(",")).join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
 
-  link.href = URL.createObjectURL(blob);
-
-  link.download = "assets.csv";
-
+  link.href = url;
+  link.download = fileName;
   link.click();
+
+  URL.revokeObjectURL(url);
+}
+
+export function exportAssetsToCSV(assets: Asset[]) {
+  exportRowsToCSV("assets.csv", [
+    [
+      "Group",
+      "Type",
+      "Asset Name",
+      "Opening Value",
+      "Current Value",
+      "Status",
+      "Opening Date",
+      "Remarks",
+    ],
+    ...assets.map((asset) => [
+      asset.assetGroup,
+      asset.assetType,
+      asset.assetName,
+      asset.openingValue,
+      asset.currentValue,
+      asset.status,
+      asset.openingDate,
+      asset.remarks,
+    ]),
+  ]);
 }

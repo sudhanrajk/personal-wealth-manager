@@ -1,29 +1,30 @@
 import { Asset } from "../types/asset";
 import { LedgerEntry } from "../types/ledger";
+import { Liability } from "../types/liability";
 import { Transaction } from "../types/transaction";
+import { getTransactionRule } from "../utils/transactionRules";
 
 export type PostingResult = {
   assets: Asset[];
+  liabilities: Liability[];
   ledger: LedgerEntry[];
 };
 
-function getLedgerStatus(transaction: Transaction): LedgerEntry["status"] {
+function getLedgerStatus(
+  transaction: Transaction,
+): "Created" | "Edited" | "Deleted" {
   if (transaction.status === "Deleted") {
     return "Deleted";
   }
 
-  if (
-    transaction.createdAt &&
-    transaction.updatedAt &&
-    transaction.createdAt !== transaction.updatedAt
-  ) {
+  if (transaction.createdAt !== transaction.updatedAt) {
     return "Edited";
   }
 
   return "Created";
 }
 
-function applyDebit(
+function applyAssetDebit(
   assets: Asset[],
   assetName: string,
   amount: number,
@@ -38,7 +39,7 @@ function applyDebit(
   );
 }
 
-function applyCredit(
+function applyAssetCredit(
   assets: Asset[],
   assetName: string,
   amount: number,
@@ -50,6 +51,36 @@ function applyCredit(
           currentValue: asset.currentValue + amount,
         }
       : asset,
+  );
+}
+
+function applyLiabilityIncrease(
+  liabilities: Liability[],
+  liabilityName: string,
+  amount: number,
+): Liability[] {
+  return liabilities.map((liability) =>
+    liability.liabilityName === liabilityName
+      ? {
+          ...liability,
+          currentBalance: liability.currentBalance + amount,
+        }
+      : liability,
+  );
+}
+
+function applyLiabilityDecrease(
+  liabilities: Liability[],
+  liabilityName: string,
+  amount: number,
+): Liability[] {
+  return liabilities.map((liability) =>
+    liability.liabilityName === liabilityName
+      ? {
+          ...liability,
+          currentBalance: liability.currentBalance - amount,
+        }
+      : liability,
   );
 }
 
@@ -71,11 +102,13 @@ function createLedgerEntry(
 
     assetGroup: matchedAsset?.assetGroup ?? transaction.module,
 
-    assetType: matchedAsset?.assetType ?? "",
+    assetType: matchedAsset?.assetType ?? transaction.category,
 
     assetName,
 
-    narration: transaction.remarks || transaction.transactionType,
+    narration:
+      transaction.remarks ||
+      `${transaction.transactionType} - ${transaction.category}`,
 
     debit,
 
@@ -93,14 +126,32 @@ function createLedgerEntry(
   };
 }
 
+function getLiabilityDecreaseAmount(transaction: Transaction) {
+  if (transaction.transactionType === "EMI Payment") {
+    return transaction.principalAmount;
+  }
+
+  return transaction.amount;
+}
+
 export function postTransaction(
   transaction: Transaction,
   assets: Asset[],
+  liabilities: Liability[],
   ledger: LedgerEntry[],
-  affectAssets = true,
+  affectBalances = true,
 ): PostingResult {
   let updatedAssets = [...assets];
+  let updatedLiabilities = [...liabilities];
   const updatedLedger = [...ledger];
+
+  const rule = getTransactionRule(
+    transaction.module,
+    transaction.transactionType,
+    transaction.businessType,
+    transaction.investmentType,
+    transaction.liabilityType,
+  );
 
   if (transaction.fromAssetName) {
     updatedLedger.push(
@@ -113,8 +164,8 @@ export function postTransaction(
       ),
     );
 
-    if (affectAssets) {
-      updatedAssets = applyDebit(
+    if (affectBalances) {
+      updatedAssets = applyAssetDebit(
         updatedAssets,
         transaction.fromAssetName,
         transaction.amount,
@@ -133,8 +184,8 @@ export function postTransaction(
       ),
     );
 
-    if (affectAssets) {
-      updatedAssets = applyCredit(
+    if (affectBalances) {
+      updatedAssets = applyAssetCredit(
         updatedAssets,
         transaction.toAssetName,
         transaction.amount,
@@ -142,8 +193,27 @@ export function postTransaction(
     }
   }
 
+  if (affectBalances && rule?.requireLiability && transaction.liabilityName) {
+    if (rule.liabilityEffect === "increase") {
+      updatedLiabilities = applyLiabilityIncrease(
+        updatedLiabilities,
+        transaction.liabilityName,
+        transaction.amount,
+      );
+    }
+
+    if (rule.liabilityEffect === "decrease") {
+      updatedLiabilities = applyLiabilityDecrease(
+        updatedLiabilities,
+        transaction.liabilityName,
+        getLiabilityDecreaseAmount(transaction),
+      );
+    }
+  }
+
   return {
     assets: updatedAssets,
+    liabilities: updatedLiabilities,
     ledger: updatedLedger,
   };
 }

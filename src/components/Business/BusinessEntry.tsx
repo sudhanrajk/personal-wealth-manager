@@ -50,7 +50,7 @@ export default function BusinessEntry({
           </label>
 
           <select
-            className="w-full rounded border p-2"
+            className="w-full cursor-pointer rounded border p-2"
             value={asset.assetType}
             disabled={asset.id !== ""}
             onChange={(e) =>
@@ -136,14 +136,14 @@ export default function BusinessEntry({
       <div className="mt-6 flex gap-3">
         <button
           onClick={onSave}
-          className="rounded-md bg-green-600 px-5 py-2 font-semibold text-white hover:bg-green-700"
+          className="cursor-pointer rounded-md bg-green-600 px-5 py-2 font-semibold text-white hover:bg-green-700"
         >
           {asset.id ? "Update Business" : "Add Business"}
         </button>
 
         <button
           onClick={onClear}
-          className="rounded-md border px-5 py-2 hover:bg-gray-100"
+          className="cursor-pointer rounded-md border px-5 py-2 hover:bg-gray-100"
         >
           Clear
         </button>

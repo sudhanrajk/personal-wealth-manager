@@ -8,9 +8,17 @@ export const ASSET_GROUPS = [
 ] as const;
 
 export const ASSET_TYPES: Record<string, readonly string[]> = {
-  Personal: ["Cash", "Bank Account"],
+  Personal: [
+  "Cash",
+  "Bank Account",
+  "Real Estate",
+  "Vehicle",
+  "Gold / Jewellery",
+  "Household Asset",
+  "Other Personal Asset",
+],
 
-  Business: ["Finance", "Real Estate", "Solar", "Rental"],
+  Business: ["Finance", "Real Estate", "Solar", "Rental", "Transport", "Retail", "Mining", "Others"],
 
   Investment: [
     "Chit",

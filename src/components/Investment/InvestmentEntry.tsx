@@ -1,6 +1,7 @@
 "use client";
 
 import { Asset } from "../../types/asset";
+import { getPrimaryButtonClass } from "../../constants/theme";
 import { ASSET_TYPES } from "../../constants/asset";
 
 type Props = {
@@ -18,12 +19,9 @@ export default function InvestmentEntry({
 }: Props) {
   return (
     <div className="rounded-lg border bg-white p-6 shadow-sm">
-      <h2 className="mb-6 text-2xl font-bold">
-        Investment Entry
-      </h2>
+      <h2 className="mb-6 text-2xl font-bold">Investment Entry</h2>
 
       <div className="grid gap-4 md:grid-cols-2">
-
         {/* Investment Name */}
 
         <div>
@@ -53,7 +51,7 @@ export default function InvestmentEntry({
           </label>
 
           <select
-            className="w-full rounded border p-2"
+            className="w-full cursor-pointer rounded border p-2"
             value={asset.assetType}
             disabled={asset.id !== ""}
             onChange={(e) =>
@@ -65,10 +63,7 @@ export default function InvestmentEntry({
             }
           >
             {ASSET_TYPES.Investment.map((type) => (
-              <option
-                key={type}
-                value={type}
-              >
+              <option key={type} value={type}>
                 {type}
               </option>
             ))}
@@ -94,9 +89,7 @@ export default function InvestmentEntry({
                 ...asset,
                 assetGroup: "Investment",
                 openingValue: value,
-                currentValue: asset.id
-                  ? asset.currentValue
-                  : value,
+                currentValue: asset.id ? asset.currentValue : value,
               });
             }}
           />
@@ -105,9 +98,7 @@ export default function InvestmentEntry({
         {/* Opening Date */}
 
         <div>
-          <label className="mb-1 block text-sm font-medium">
-            Opening Date
-          </label>
+          <label className="mb-1 block text-sm font-medium">Opening Date</label>
 
           <input
             type="date"
@@ -123,16 +114,12 @@ export default function InvestmentEntry({
             }
           />
         </div>
-
       </div>
 
       {/* Remarks */}
 
       <div className="mt-4">
-
-        <label className="mb-1 block text-sm font-medium">
-          Remarks
-        </label>
+        <label className="mb-1 block text-sm font-medium">Remarks</label>
 
         <textarea
           rows={3}
@@ -147,29 +134,23 @@ export default function InvestmentEntry({
             })
           }
         />
-
       </div>
 
       <div className="mt-6 flex gap-3">
-
         <button
           onClick={onSave}
-          className="rounded-md bg-teal-600 px-5 py-2 font-semibold text-white hover:bg-teal-700"
+          className={getPrimaryButtonClass("investments")}
         >
-          {asset.id
-            ? "Update Investment"
-            : "Add Investment"}
+          {asset.id ? "Update Investment" : "Add Investment"}
         </button>
 
         <button
           onClick={onClear}
-          className="rounded-md border px-5 py-2 hover:bg-gray-100"
+          className="cursor-pointer rounded-md border px-5 py-2 hover:bg-gray-100"
         >
           Clear
         </button>
-
       </div>
-
     </div>
   );
 }

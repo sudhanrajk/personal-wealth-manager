@@ -7,51 +7,34 @@ type Props = {
   assets: Asset[];
 };
 
-export default function BusinessSummary({
-  assets,
-}: Props) {
+export default function BusinessSummary({ assets }: Props) {
+  const businesses = assets.filter((asset) => asset.assetGroup === "Business");
 
-  const businesses = assets.filter(
-    (asset) => asset.assetGroup === "Business"
+  const activeBusinesses = businesses.filter(
+    (asset) => asset.status === "Active",
   );
 
-  const totalBusinesses = businesses.length;
+  const closedBusinesses = businesses.filter(
+    (asset) => asset.status === "Closed",
+  );
 
-  const active = businesses.filter(
-    (asset) => asset.status === "Active"
-  ).length;
-
-  const closed = businesses.filter(
-    (asset) => asset.status === "Closed"
-  ).length;
-
-  const totalOpeningValue = businesses.reduce(
+  const totalOpeningValue = activeBusinesses.reduce(
     (sum, asset) => sum + asset.openingValue,
     0,
   );
 
-  const totalCurrentValue = businesses.reduce(
+  const totalCurrentValue = activeBusinesses.reduce(
     (sum, asset) => sum + asset.currentValue,
     0,
   );
 
   return (
     <div className="mt-6 grid gap-4 md:grid-cols-5">
+      <SummaryCard title="Total Businesses" value={businesses.length} />
 
-      <SummaryCard
-        title="Total Businesses"
-        value={totalBusinesses}
-      />
+      <SummaryCard title="Active" value={activeBusinesses.length} />
 
-      <SummaryCard
-        title="Active"
-        value={active}
-      />
-
-      <SummaryCard
-        title="Closed"
-        value={closed}
-      />
+      <SummaryCard title="Closed" value={closedBusinesses.length} />
 
       <SummaryCard
         title="Opening Value"
@@ -62,7 +45,6 @@ export default function BusinessSummary({
         title="Current Value"
         value={`₹${totalCurrentValue.toLocaleString("en-IN")}`}
       />
-
     </div>
   );
 }

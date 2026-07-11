@@ -12,33 +12,31 @@ export default function InvestmentSummary({ assets }: Props) {
     (asset) => asset.assetGroup === "Investment",
   );
 
-  const totalInvestments = investments.length;
-
-  const active = investments.filter(
+  const activeInvestments = investments.filter(
     (asset) => asset.status === "Active",
-  ).length;
+  );
 
-  const closed = investments.filter(
+  const closedInvestments = investments.filter(
     (asset) => asset.status === "Closed",
-  ).length;
+  );
 
-  const totalOpeningValue = investments.reduce(
+  const totalOpeningValue = activeInvestments.reduce(
     (sum, asset) => sum + asset.openingValue,
     0,
   );
 
-  const totalCurrentValue = investments.reduce(
+  const totalCurrentValue = activeInvestments.reduce(
     (sum, asset) => sum + asset.currentValue,
     0,
   );
 
   return (
     <div className="mt-6 grid gap-4 md:grid-cols-5">
-      <SummaryCard title="Total Investments" value={totalInvestments} />
+      <SummaryCard title="Total Investments" value={investments.length} />
 
-      <SummaryCard title="Active" value={active} />
+      <SummaryCard title="Active" value={activeInvestments.length} />
 
-      <SummaryCard title="Closed" value={closed} />
+      <SummaryCard title="Closed" value={closedInvestments.length} />
 
       <SummaryCard
         title="Opening Value"

@@ -1,7 +1,10 @@
 "use client";
 
 import { Asset } from "../../types/asset";
+import { getPrimaryButtonClass } from "../../constants/theme";
 import { ASSET_GROUPS, ASSET_TYPES } from "../../constants/asset";
+
+type AssetGroupKey = keyof typeof ASSET_TYPES;
 
 type AssetEntryProps = {
   asset: Asset;
@@ -49,7 +52,7 @@ export default function AssetEntry({
             value={asset.assetGroup}
             disabled={asset.id !== ""}
             onChange={(e) => {
-              const group = e.target.value;
+              const group = e.target.value as AssetGroupKey;
 
               setAsset({
                 ...asset,
@@ -83,7 +86,7 @@ export default function AssetEntry({
             }
             className="w-full rounded border p-2"
           >
-            {ASSET_TYPES[asset.assetGroup].map((type) => (
+            {ASSET_TYPES[asset.assetGroup as AssetGroupKey].map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>
@@ -132,7 +135,6 @@ export default function AssetEntry({
             className="w-full rounded border p-2"
           />
         </div>
-
       </div>
 
       {/* Notes */}
@@ -160,7 +162,7 @@ export default function AssetEntry({
         <button
           type="button"
           onClick={onSave}
-          className="rounded-md bg-purple-600 px-5 py-2 font-semibold text-white shadow transition hover:bg-purple-700"
+          className={getPrimaryButtonClass("assets")}
         >
           {asset.id ? "Update Asset" : "Add Asset"}
         </button>
@@ -168,7 +170,7 @@ export default function AssetEntry({
         <button
           type="button"
           onClick={onClear}
-          className="rounded-md border border-gray-300 px-5 py-2 font-semibold text-gray-700 shadow transition hover:bg-gray-100"
+          className="cursor-pointer rounded-md border border-gray-300 px-5 py-2 font-semibold text-gray-700 shadow transition hover:bg-gray-100"
         >
           Clear
         </button>
