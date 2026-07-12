@@ -51,7 +51,7 @@ export default function SignUpPage() {
         return;
       }
 
-      router.replace("/auth/account");
+      router.replace("/");
       router.refresh();
     } catch (error) {
       setMessage(

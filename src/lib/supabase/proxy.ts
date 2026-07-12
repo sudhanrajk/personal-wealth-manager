@@ -1,6 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const PUBLIC_PATHS = new Set([
+  "/auth/login",
+  "/auth/sign-up",
+  "/supabase-test",
+]);
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -42,8 +48,27 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Validate and refresh the Supabase authentication session.
-  await supabase.auth.getClaims();
+  /*
+   * getClaims validates the signed-in user's authentication token.
+   * It also allows Supabase to refresh expired authentication cookies.
+   */
+  const { data, error } = await supabase.auth.getClaims();
+
+  const isAuthenticated = !error && Boolean(data?.claims);
+  const isPublicPath = PUBLIC_PATHS.has(request.nextUrl.pathname);
+
+  /*
+   * Signed-out users may access only the public pages listed above.
+   * All remaining PWM pages require authentication.
+   */
+  if (!isAuthenticated && !isPublicPath) {
+    const loginUrl = request.nextUrl.clone();
+
+    loginUrl.pathname = "/auth/login";
+    loginUrl.search = "";
+
+    return NextResponse.redirect(loginUrl);
+  }
 
   return supabaseResponse;
 }
