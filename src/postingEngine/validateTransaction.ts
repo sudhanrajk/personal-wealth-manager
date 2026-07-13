@@ -1,10 +1,107 @@
 import { Asset } from "../types/asset";
 import { Liability } from "../types/liability";
 import { Transaction } from "../types/transaction";
+
 import {
-  getAllowedAssetNames,
+  type AssetScope,
   getTransactionRule,
 } from "../utils/transactionRules";
+
+function matchesScope(
+  asset: Asset,
+  scope: AssetScope,
+) {
+  if (
+    scope.group !== "Any" &&
+    asset.assetGroup !== scope.group
+  ) {
+    return false;
+  }
+
+  if (
+    scope.assetType &&
+    scope.assetType !== "selected" &&
+    asset.assetType !== scope.assetType
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+function getAllowedAssets(
+  assets: Asset[],
+  scopes: AssetScope[],
+) {
+  return assets
+    .filter(
+      (asset) => asset.status === "Active",
+    )
+    .filter((asset) =>
+      scopes.some((scope) =>
+        matchesScope(asset, scope),
+      ),
+    );
+}
+
+function resolveAsset(
+  allowedAssets: Asset[],
+  assetId: string,
+  assetName: string,
+) {
+  if (assetId) {
+    return allowedAssets.find(
+      (asset) => asset.id === assetId,
+    );
+  }
+
+  if (!assetName) {
+    return undefined;
+  }
+
+  const matches = allowedAssets.filter(
+    (asset) =>
+      asset.assetName === assetName,
+  );
+
+  return matches.length === 1
+    ? matches[0]
+    : undefined;
+}
+
+function resolveLiability(
+  liabilities: Liability[],
+  liabilityId: string,
+  liabilityName: string,
+) {
+  const activeLiabilities =
+    liabilities.filter(
+      (liability) =>
+        liability.status === "Active",
+    );
+
+  if (liabilityId) {
+    return activeLiabilities.find(
+      (liability) =>
+        liability.id === liabilityId,
+    );
+  }
+
+  if (!liabilityName) {
+    return undefined;
+  }
+
+  const matches =
+    activeLiabilities.filter(
+      (liability) =>
+        liability.liabilityName ===
+        liabilityName,
+    );
+
+  return matches.length === 1
+    ? matches[0]
+    : undefined;
+}
 
 export function validateTransaction(
   transaction: Transaction,
@@ -19,15 +116,24 @@ export function validateTransaction(
     return "Module is required.";
   }
 
-  if (transaction.module === "Business" && !transaction.businessType) {
+  if (
+    transaction.module === "Business" &&
+    !transaction.businessType
+  ) {
     return "Business type is required.";
   }
 
-  if (transaction.module === "Investment" && !transaction.investmentType) {
+  if (
+    transaction.module === "Investment" &&
+    !transaction.investmentType
+  ) {
     return "Investment type is required.";
   }
 
-  if (transaction.module === "Liability" && !transaction.liabilityType) {
+  if (
+    transaction.module === "Liability" &&
+    !transaction.liabilityType
+  ) {
     return "Liability type is required.";
   }
 
@@ -43,25 +149,33 @@ export function validateTransaction(
     return "Amount should be greater than zero.";
   }
 
-  if (transaction.transactionType === "Due Settlement") {
-    if (!transaction.fromAssetName || !transaction.toAssetName) {
+  if (
+    transaction.transactionType ===
+    "Due Settlement"
+  ) {
+    const activeAssets = assets.filter(
+      (asset) =>
+        asset.status === "Active",
+    );
+
+    const fromAsset = resolveAsset(
+      activeAssets,
+      transaction.fromAssetId,
+      transaction.fromAssetName,
+    );
+
+    const toAsset = resolveAsset(
+      activeAssets,
+      transaction.toAssetId,
+      transaction.toAssetName,
+    );
+
+    if (!fromAsset || !toAsset) {
       return "From Asset and To Asset are required.";
     }
 
-    if (transaction.fromAssetName === transaction.toAssetName) {
+    if (fromAsset.id === toAsset.id) {
       return "From Asset and To Asset cannot be same.";
-    }
-
-    const activeAssetNames = assets
-      .filter((asset) => asset.status === "Active")
-      .map((asset) => asset.assetName);
-
-    if (!activeAssetNames.includes(transaction.fromAssetName)) {
-      return "Invalid From Asset.";
-    }
-
-    if (!activeAssetNames.includes(transaction.toAssetName)) {
-      return "Invalid To Asset.";
     }
 
     return null;
@@ -80,75 +194,106 @@ export function validateTransaction(
   }
 
   if (rule.requireLiability) {
-    if (!transaction.liabilityName) {
-      return "Liability name is required.";
-    }
-
-    const selectedLiability = liabilities.find(
-      (liability) =>
-        liability.status === "Active" &&
-        liability.liabilityName === transaction.liabilityName,
-    );
+    const selectedLiability =
+      resolveLiability(
+        liabilities,
+        transaction.liabilityId,
+        transaction.liabilityName,
+      );
 
     if (!selectedLiability) {
-      return "Invalid liability selected.";
+      return "A valid Liability is required.";
     }
 
     if (
       transaction.liabilityType &&
-      selectedLiability.liabilityType !== transaction.liabilityType
+      selectedLiability.liabilityType !==
+        transaction.liabilityType
     ) {
-      return "Selected liability does not match liability type.";
+      return "Selected Liability does not match Liability type.";
     }
   }
 
-  if (rule.requirePrincipalInterestSplit) {
-    if (transaction.principalAmount <= 0) {
+  if (
+    rule.requirePrincipalInterestSplit
+  ) {
+    if (
+      transaction.principalAmount <= 0
+    ) {
       return "Principal amount is required.";
     }
 
-    if (transaction.interestAmount < 0) {
+    if (
+      transaction.interestAmount < 0
+    ) {
       return "Interest amount cannot be negative.";
     }
 
     if (
-      transaction.principalAmount + transaction.interestAmount !==
+      transaction.principalAmount +
+        transaction.interestAmount !==
       transaction.amount
     ) {
       return "Principal + Interest should match total EMI amount.";
     }
   }
 
-  const fromAssetNames = getAllowedAssetNames(assets, rule.fromScopes);
+  const fromAssets = getAllowedAssets(
+    assets,
+    rule.fromScopes,
+  );
 
-  const toAssetNames = getAllowedAssetNames(assets, rule.toScopes);
+  const toAssets = getAllowedAssets(
+    assets,
+    rule.toScopes,
+  );
 
-  if (rule.requireFrom && !transaction.fromAssetName) {
-    return "From Asset is required.";
-  }
+  const fromAsset = resolveAsset(
+    fromAssets,
+    transaction.fromAssetId,
+    transaction.fromAssetName,
+  );
 
-  if (rule.requireTo && !transaction.toAssetName) {
-    return "To Asset is required.";
-  }
+  const toAsset = resolveAsset(
+    toAssets,
+    transaction.toAssetId,
+    transaction.toAssetName,
+  );
 
   if (
-    transaction.fromAssetName &&
-    !fromAssetNames.includes(transaction.fromAssetName)
+    rule.requireFrom &&
+    !fromAsset
   ) {
-    return "Invalid From Asset for this transaction.";
+    return "A valid From Asset is required.";
   }
 
   if (
-    transaction.toAssetName &&
-    !toAssetNames.includes(transaction.toAssetName)
+    rule.requireTo &&
+    !toAsset
   ) {
-    return "Invalid To Asset for this transaction.";
+    return "A valid To Asset is required.";
   }
 
   if (
-    transaction.fromAssetName &&
-    transaction.toAssetName &&
-    transaction.fromAssetName === transaction.toAssetName
+    (transaction.fromAssetId ||
+      transaction.fromAssetName) &&
+    !fromAsset
+  ) {
+    return "Invalid From Asset for this Transaction.";
+  }
+
+  if (
+    (transaction.toAssetId ||
+      transaction.toAssetName) &&
+    !toAsset
+  ) {
+    return "Invalid To Asset for this Transaction.";
+  }
+
+  if (
+    fromAsset &&
+    toAsset &&
+    fromAsset.id === toAsset.id
   ) {
     return "From Asset and To Asset cannot be same.";
   }

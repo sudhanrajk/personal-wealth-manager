@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Asset } from "../../types/asset";
 import { Liability } from "../../types/liability";
 import { DueItem } from "../../types/due";
+
 import {
   calculateDueAmount,
   getNextDueDate,
@@ -13,24 +14,44 @@ import {
 
 export type DueSettlementData = {
   paymentDate: string;
+
+  fromAssetId: string;
   fromAssetName: string;
+
+  toAssetId: string;
   toAssetName: string;
+
+  toLiabilityId: string;
   toLiabilityName: string;
+
   amount: number;
+
   principalAmount: number;
   interestAmount: number;
+
   remarks: string;
 };
 
 type Props = {
   dueItem: DueItem;
+
   assets: Asset[];
   liabilities: Liability[];
-  onSettle: (data: DueSettlementData) => void;
+
+  onSettle: (
+    data: DueSettlementData,
+  ) => void;
+
   onCancel: () => void;
 };
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <div>
       <label className="mb-1 block text-sm font-medium text-gray-600">
@@ -42,6 +63,30 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function getUniqueIdByName(
+  records: {
+    id: string;
+    name: string;
+  }[],
+  name: string,
+) {
+  if (!name) {
+    return "";
+  }
+
+  const matches = records.filter(
+    (record) => record.name === name,
+  );
+
+  return matches.length === 1
+    ? matches[0].id
+    : "";
+}
+
+function getAssetLabel(asset: Asset) {
+  return `${asset.assetName} — ${asset.assetGroup} / ${asset.assetType}`;
+}
+
 export default function DueSettlementEntry({
   dueItem,
   assets,
@@ -49,162 +94,336 @@ export default function DueSettlementEntry({
   onSettle,
   onCancel,
 }: Props) {
-  const activeAssets = assets.filter((asset) => asset.status === "Active");
-
-  const personalAssets = activeAssets.filter(
-    (asset) => asset.assetGroup === "Personal",
+  const activeAssets = assets.filter(
+    (asset) => asset.status === "Active",
   );
 
-  const activeLiabilities = liabilities.filter(
-    (liability) => liability.status === "Active",
-  );
+  const personalAssets =
+    activeAssets.filter(
+      (asset) =>
+        asset.assetGroup === "Personal",
+    );
 
-  const possibleLiabilityName =
-    dueItem.linkedLiabilityName || dueItem.linkedAssetName;
+  const activeLiabilities =
+    liabilities.filter(
+      (liability) =>
+        liability.status === "Active",
+    );
 
-  const existingLinkedLiability = activeLiabilities.find(
-    (liability) => liability.liabilityName === possibleLiabilityName,
-  );
+  const legacyLiabilityId =
+    getUniqueIdByName(
+      activeLiabilities.map(
+        (liability) => ({
+          id: liability.id,
+          name:
+            liability.liabilityName,
+        }),
+      ),
+      dueItem.linkedLiabilityName ||
+        dueItem.linkedAssetName,
+    );
+
+  const initialLiabilityId =
+    dueItem.linkedLiabilityId ||
+    legacyLiabilityId;
+
+  const existingLinkedLiability =
+    activeLiabilities.find(
+      (liability) =>
+        liability.id ===
+        initialLiabilityId,
+    );
 
   const isLiabilityDue =
-    dueItem.module === "Liability" || Boolean(existingLinkedLiability);
+    dueItem.module === "Liability" ||
+    Boolean(existingLinkedLiability);
 
   const isPersonalPayable =
-    dueItem.module === "Personal" && dueItem.dueType === "Payable";
+    dueItem.module === "Personal" &&
+    dueItem.dueType === "Payable";
 
   const isPersonalReceivable =
-    dueItem.module === "Personal" && dueItem.dueType === "Receivable";
+    dueItem.module === "Personal" &&
+    dueItem.dueType === "Receivable";
 
-  const dueAmount = calculateDueAmount(dueItem);
-  const dueDate = getNextDueDate(dueItem);
+  const dueAmount =
+    calculateDueAmount(dueItem);
 
-  const [toLiabilityName, setToLiabilityName] = useState(
-    existingLinkedLiability?.liabilityName || dueItem.linkedLiabilityName || "",
+  const dueDate =
+    getNextDueDate(dueItem);
+
+  const [
+    toLiabilityId,
+    setToLiabilityId,
+  ] = useState(
+    initialLiabilityId,
   );
 
-  const selectedLiability = activeLiabilities.find(
-    (liability) => liability.liabilityName === toLiabilityName,
-  );
+  const selectedLiability =
+    activeLiabilities.find(
+      (liability) =>
+        liability.id ===
+        toLiabilityId,
+    );
 
-  const isCreditCard = selectedLiability?.liabilityType === "Credit Card";
+  const isCreditCard =
+    selectedLiability
+      ?.liabilityType ===
+    "Credit Card";
 
-  const liabilityOptions = isCreditCard
-    ? activeLiabilities.filter(
-        (liability) => liability.liabilityType === "Credit Card",
-      )
-    : activeLiabilities;
+  const liabilityOptions =
+    isCreditCard
+      ? activeLiabilities.filter(
+          (liability) =>
+            liability.liabilityType ===
+            "Credit Card",
+        )
+      : activeLiabilities;
 
-  const needsPrincipalInterest = Boolean(
-    isLiabilityDue && selectedLiability && !isCreditCard,
-  );
+  const needsPrincipalInterest =
+    Boolean(
+      isLiabilityDue &&
+        selectedLiability &&
+        !isCreditCard,
+    );
 
   const showFromAsset =
     isLiabilityDue ||
     isPersonalPayable ||
     dueItem.dueType === "Payable" ||
-    dueItem.title.toLowerCase().includes("principal");
+    dueItem.title
+      .toLowerCase()
+      .includes("principal");
 
   const showToAsset =
     !isLiabilityDue &&
     !isPersonalPayable &&
-    (isPersonalReceivable || dueItem.dueType === "Receivable");
+    (isPersonalReceivable ||
+      dueItem.dueType ===
+        "Receivable");
 
-  const [paymentDate, setPaymentDate] = useState(
-    new Date().toISOString().slice(0, 10),
-  );
+  const linkedAssetId =
+    dueItem.linkedAssetId ||
+    getUniqueIdByName(
+      activeAssets
+        .filter(
+          (asset) =>
+            asset.assetGroup ===
+            dueItem.module,
+        )
+        .map((asset) => ({
+          id: asset.id,
+          name: asset.assetName,
+        })),
+      dueItem.linkedAssetName,
+    );
 
-  const [fromAssetName, setFromAssetName] = useState(
-    dueItem.dueType === "Receivable" &&
+  const [paymentDate, setPaymentDate] =
+    useState(
+      new Date()
+        .toISOString()
+        .slice(0, 10),
+    );
+
+  const [
+    fromAssetId,
+    setFromAssetId,
+  ] = useState(
+    dueItem.dueType ===
+        "Receivable" &&
       !isLiabilityDue &&
-      dueItem.title.toLowerCase().includes("principal")
-      ? dueItem.linkedAssetName
+      dueItem.title
+        .toLowerCase()
+        .includes("principal")
+      ? linkedAssetId
       : "",
   );
 
-  const [toAssetName, setToAssetName] = useState("");
+  const [toAssetId, setToAssetId] =
+    useState("");
 
-  const [principalAmount, setPrincipalAmount] = useState(
-    needsPrincipalInterest ? dueAmount : 0,
+  const [
+    principalAmount,
+    setPrincipalAmount,
+  ] = useState(
+    needsPrincipalInterest
+      ? dueAmount
+      : 0,
   );
 
-  const [interestAmount, setInterestAmount] = useState(0);
+  const [
+    interestAmount,
+    setInterestAmount,
+  ] = useState(0);
 
-  const [amount, setAmount] = useState(dueAmount);
+  const [amount, setAmount] =
+    useState(dueAmount);
 
-  const [remarks, setRemarks] = useState(
-    `${dueItem.title} settlement for ${
-      dueItem.partyName ||
-      dueItem.linkedLiabilityName ||
-      dueItem.linkedAssetName
-    }`,
-  );
+  const [remarks, setRemarks] =
+    useState(
+      `${dueItem.title} settlement for ${
+        dueItem.partyName ||
+        dueItem.linkedLiabilityName ||
+        dueItem.linkedAssetName
+      }`,
+    );
 
-  function handlePrincipalChange(value: number) {
+  function handlePrincipalChange(
+    value: number,
+  ) {
     setPrincipalAmount(value);
-    setAmount(value + interestAmount);
+
+    setAmount(
+      value + interestAmount,
+    );
   }
 
-  function handleInterestChange(value: number) {
+  function handleInterestChange(
+    value: number,
+  ) {
     setInterestAmount(value);
-    setAmount(principalAmount + value);
+
+    setAmount(
+      principalAmount + value,
+    );
   }
 
   function handleSubmit() {
     if (!paymentDate) {
-      alert("Please select payment date.");
+      alert(
+        "Please select payment date.",
+      );
       return;
     }
 
-    if (isLiabilityDue && !toLiabilityName) {
-      alert("Please select To Liability.");
+    if (
+      isLiabilityDue &&
+      !toLiabilityId
+    ) {
+      alert(
+        "Please select To Liability.",
+      );
       return;
     }
 
-    if (showFromAsset && !fromAssetName) {
-      alert("Please select From Asset.");
+    if (
+      showFromAsset &&
+      !fromAssetId
+    ) {
+      alert(
+        "Please select From Asset.",
+      );
       return;
     }
 
-    if (showToAsset && !toAssetName) {
-      alert("Please select To Asset.");
+    if (
+      showToAsset &&
+      !toAssetId
+    ) {
+      alert(
+        "Please select To Asset.",
+      );
       return;
     }
 
-    if (fromAssetName && toAssetName && fromAssetName === toAssetName) {
-      alert("From Asset and To Asset cannot be same.");
+    if (
+      fromAssetId &&
+      toAssetId &&
+      fromAssetId === toAssetId
+    ) {
+      alert(
+        "From Asset and To Asset cannot be same.",
+      );
       return;
     }
 
     if (amount <= 0) {
-      alert("Amount should be greater than zero.");
+      alert(
+        "Amount should be greater than zero.",
+      );
       return;
     }
 
     if (needsPrincipalInterest) {
       if (principalAmount <= 0) {
-        alert("Principal amount is required.");
+        alert(
+          "Principal amount is required.",
+        );
         return;
       }
 
       if (interestAmount < 0) {
-        alert("Interest amount cannot be negative.");
+        alert(
+          "Interest amount cannot be negative.",
+        );
         return;
       }
 
-      if (principalAmount + interestAmount !== amount) {
-        alert("Principal + Interest should match total amount.");
+      if (
+        principalAmount +
+          interestAmount !==
+        amount
+      ) {
+        alert(
+          "Principal + Interest should match total amount.",
+        );
         return;
       }
     }
 
+    const fromAsset =
+      activeAssets.find(
+        (asset) =>
+          asset.id === fromAssetId,
+      );
+
+    const toAsset =
+      activeAssets.find(
+        (asset) =>
+          asset.id === toAssetId,
+      );
+
+    const toLiability =
+      activeLiabilities.find(
+        (liability) =>
+          liability.id ===
+          toLiabilityId,
+      );
+
     onSettle({
       paymentDate,
-      fromAssetName,
-      toAssetName,
-      toLiabilityName,
+
+      fromAssetId:
+        fromAsset?.id ?? "",
+
+      fromAssetName:
+        fromAsset?.assetName ?? "",
+
+      toAssetId:
+        toAsset?.id ?? "",
+
+      toAssetName:
+        toAsset?.assetName ?? "",
+
+      toLiabilityId:
+        toLiability?.id ?? "",
+
+      toLiabilityName:
+        toLiability
+          ?.liabilityName ?? "",
+
       amount,
-      principalAmount: needsPrincipalInterest ? principalAmount : 0,
-      interestAmount: needsPrincipalInterest ? interestAmount : 0,
+
+      principalAmount:
+        needsPrincipalInterest
+          ? principalAmount
+          : 0,
+
+      interestAmount:
+        needsPrincipalInterest
+          ? interestAmount
+          : 0,
+
       remarks,
     });
   }
@@ -217,34 +436,66 @@ export default function DueSettlementEntry({
 
       <div className="mb-5 grid gap-3 md:grid-cols-5">
         <div className="rounded border bg-white p-3">
-          <p className="text-sm text-gray-500">Due Title</p>
-          <p className="font-semibold">{dueItem.title || "-"}</p>
-        </div>
+          <p className="text-sm text-gray-500">
+            Due Title
+          </p>
 
-        <div className="rounded border bg-white p-3">
-          <p className="text-sm text-gray-500">Party</p>
-          <p className="font-semibold">{dueItem.partyName || "-"}</p>
+          <p className="font-semibold">
+            {dueItem.title || "-"}
+          </p>
         </div>
 
         <div className="rounded border bg-white p-3">
           <p className="text-sm text-gray-500">
-            {isLiabilityDue ? "Linked Liability" : "Linked Asset"}
+            Party
           </p>
+
+          <p className="font-semibold">
+            {dueItem.partyName || "-"}
+          </p>
+        </div>
+
+        <div className="rounded border bg-white p-3">
+          <p className="text-sm text-gray-500">
+            {isLiabilityDue
+              ? "Linked Liability"
+              : "Linked Asset"}
+          </p>
+
           <p className="font-semibold">
             {isLiabilityDue
-              ? toLiabilityName || "-"
-              : dueItem.linkedAssetName || "-"}
+              ? selectedLiability
+                  ?.liabilityName ||
+                dueItem
+                  .linkedLiabilityName ||
+                "-"
+              : dueItem
+                  .linkedAssetName ||
+                "-"}
           </p>
         </div>
 
         <div className="rounded border bg-white p-3">
-          <p className="text-sm text-gray-500">Due Date</p>
-          <p className="font-semibold">{dueDate || "-"}</p>
+          <p className="text-sm text-gray-500">
+            Due Date
+          </p>
+
+          <p className="font-semibold">
+            {dueDate || "-"}
+          </p>
         </div>
 
         <div className="rounded border bg-white p-3">
-          <p className="text-sm text-gray-500">Due Amount</p>
-          <p className="font-semibold">₹{dueAmount.toLocaleString("en-IN")}</p>
+          <p className="text-sm text-gray-500">
+            Due Amount
+          </p>
+
+          <p className="font-semibold">
+            ₹
+            {dueAmount.toLocaleString(
+              "en-IN",
+            )}
+          </p>
         </div>
       </div>
 
@@ -253,7 +504,11 @@ export default function DueSettlementEntry({
           <input
             type="date"
             value={paymentDate}
-            onChange={(e) => setPaymentDate(e.target.value)}
+            onChange={(event) =>
+              setPaymentDate(
+                event.target.value,
+              )
+            }
             className="w-full cursor-pointer rounded border p-2"
           />
         </Field>
@@ -261,18 +516,28 @@ export default function DueSettlementEntry({
         {showFromAsset && (
           <Field label="From Asset">
             <select
-              value={fromAssetName}
-              onChange={(e) => setFromAssetName(e.target.value)}
+              value={fromAssetId}
+              onChange={(event) =>
+                setFromAssetId(
+                  event.target.value,
+                )
+              }
               className="w-full cursor-pointer rounded border p-2"
             >
-              <option value="">Select From Asset</option>
+              <option value="">
+                Select From Asset
+              </option>
 
-              {(isLiabilityDue || isPersonalPayable
+              {(isLiabilityDue ||
+              isPersonalPayable
                 ? personalAssets
                 : activeAssets
               ).map((asset) => (
-                <option key={asset.id} value={asset.assetName}>
-                  {asset.assetName}
+                <option
+                  key={asset.id}
+                  value={asset.id}
+                >
+                  {getAssetLabel(asset)}
                 </option>
               ))}
             </select>
@@ -282,28 +547,49 @@ export default function DueSettlementEntry({
         {isLiabilityDue && (
           <Field label="To Liability">
             <select
-              value={toLiabilityName}
-              onChange={(e) => {
-                const selected = activeLiabilities.find(
-                  (liability) => liability.liabilityName === e.target.value,
+              value={toLiabilityId}
+              onChange={(event) => {
+                const selected =
+                  activeLiabilities.find(
+                    (liability) =>
+                      liability.id ===
+                      event.target.value,
+                  );
+
+                setToLiabilityId(
+                  event.target.value,
                 );
 
-                setToLiabilityName(e.target.value);
-
-                if (selected?.liabilityType === "Credit Card") {
+                if (
+                  selected
+                    ?.liabilityType ===
+                  "Credit Card"
+                ) {
                   setPrincipalAmount(0);
                   setInterestAmount(0);
                 }
               }}
               className="w-full cursor-pointer rounded border p-2"
             >
-              <option value="">Select Liability</option>
+              <option value="">
+                Select Liability
+              </option>
 
-              {liabilityOptions.map((liability) => (
-                <option key={liability.id} value={liability.liabilityName}>
-                  {liability.liabilityName}
-                </option>
-              ))}
+              {liabilityOptions.map(
+                (liability) => (
+                  <option
+                    key={liability.id}
+                    value={liability.id}
+                  >
+                    {
+                      liability.liabilityName
+                    }{" "}
+                    — {
+                      liability.liabilityType
+                    }
+                  </option>
+                ),
+              )}
             </select>
           </Field>
         )}
@@ -311,17 +597,28 @@ export default function DueSettlementEntry({
         {showToAsset && (
           <Field label="To Asset">
             <select
-              value={toAssetName}
-              onChange={(e) => setToAssetName(e.target.value)}
+              value={toAssetId}
+              onChange={(event) =>
+                setToAssetId(
+                  event.target.value,
+                )
+              }
               className="w-full cursor-pointer rounded border p-2"
             >
-              <option value="">Select To Asset</option>
+              <option value="">
+                Select To Asset
+              </option>
 
-              {activeAssets.map((asset) => (
-                <option key={asset.id} value={asset.assetName}>
-                  {asset.assetName}
-                </option>
-              ))}
+              {activeAssets.map(
+                (asset) => (
+                  <option
+                    key={asset.id}
+                    value={asset.id}
+                  >
+                    {getAssetLabel(asset)}
+                  </option>
+                ),
+              )}
             </select>
           </Field>
         )}
@@ -331,8 +628,16 @@ export default function DueSettlementEntry({
             <Field label="Principal Amount">
               <input
                 type="number"
-                value={principalAmount || ""}
-                onChange={(e) => handlePrincipalChange(Number(e.target.value))}
+                value={
+                  principalAmount || ""
+                }
+                onChange={(event) =>
+                  handlePrincipalChange(
+                    Number(
+                      event.target.value,
+                    ),
+                  )
+                }
                 className="w-full rounded border p-2"
               />
             </Field>
@@ -340,22 +645,46 @@ export default function DueSettlementEntry({
             <Field label="Interest Amount">
               <input
                 type="number"
-                value={interestAmount || ""}
-                onChange={(e) => handleInterestChange(Number(e.target.value))}
+                value={
+                  interestAmount || ""
+                }
+                onChange={(event) =>
+                  handleInterestChange(
+                    Number(
+                      event.target.value,
+                    ),
+                  )
+                }
                 className="w-full rounded border p-2"
               />
             </Field>
           </>
         )}
 
-        <Field label={needsPrincipalInterest ? "Total EMI Amount" : "Amount"}>
+        <Field
+          label={
+            needsPrincipalInterest
+              ? "Total EMI Amount"
+              : "Amount"
+          }
+        >
           <input
             type="number"
             value={amount || ""}
-            onChange={(e) => setAmount(Number(e.target.value))}
-            readOnly={needsPrincipalInterest}
+            onChange={(event) =>
+              setAmount(
+                Number(
+                  event.target.value,
+                ),
+              )
+            }
+            readOnly={
+              needsPrincipalInterest
+            }
             className={`w-full rounded border p-2 ${
-              needsPrincipalInterest ? "cursor-not-allowed bg-gray-100" : ""
+              needsPrincipalInterest
+                ? "cursor-not-allowed bg-gray-100"
+                : ""
             }`}
           />
         </Field>
@@ -365,7 +694,11 @@ export default function DueSettlementEntry({
             <input
               type="text"
               value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
+              onChange={(event) =>
+                setRemarks(
+                  event.target.value,
+                )
+              }
               className="w-full rounded border p-2"
             />
           </Field>

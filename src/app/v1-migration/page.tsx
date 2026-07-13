@@ -193,6 +193,78 @@ function findDuplicateNames(
     );
 }
 
+
+function findDuplicateAssetScopes(
+  records: GenericRecord[],
+) {
+  const scopeCounts = new Map<
+    string,
+    {
+      displayName: string;
+      count: number;
+    }
+  >();
+
+  records.forEach((record) => {
+    const assetGroup =
+      readString(
+        record,
+        "assetGroup",
+      );
+
+    const assetType =
+      readString(
+        record,
+        "assetType",
+      );
+
+    const assetName =
+      readString(
+        record,
+        "assetName",
+      );
+
+    if (
+      !assetGroup ||
+      !assetType ||
+      !assetName
+    ) {
+      return;
+    }
+
+    const key = [
+      normalizeName(assetGroup),
+      normalizeName(assetType),
+      normalizeName(assetName),
+    ].join("::");
+
+    const existing =
+      scopeCounts.get(key);
+
+    scopeCounts.set(key, {
+      displayName:
+        existing?.displayName ??
+        `${assetName} — ${assetGroup} / ${assetType}`,
+
+      count:
+        (existing?.count ?? 0) +
+        1,
+    });
+  });
+
+  return Array.from(
+    scopeCounts.values(),
+  )
+    .filter(
+      (item) => item.count > 1,
+    )
+    .sort((a, b) =>
+      a.displayName.localeCompare(
+        b.displayName,
+      ),
+    );
+}
+
 function findMissingRequiredFields(
   records: GenericRecord[],
   fields: string[],
@@ -386,9 +458,8 @@ export default function V1MigrationAuditPage() {
 
   const duplicateAssets = useMemo(
     () =>
-      findDuplicateNames(
+      findDuplicateAssetScopes(
         assets,
-        "assetName",
       ),
     [assets],
   );
@@ -659,13 +730,13 @@ export default function V1MigrationAuditPage() {
           >
             {hasBlockingIssues
               ? "Blocking data issues were found. Do not start the V1 import yet."
-              : "No blocking master-data issues were found. The backup can proceed to the controlled import stage."}
+              : "No blocking scoped master-data issues were found. The backup can proceed to the controlled import stage."}
           </div>
 
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             <article className="rounded border p-4">
               <h3 className="font-bold">
-                Duplicate Asset Names
+                Duplicate Asset Scope Keys
               </h3>
 
               {duplicateAssets.length === 0 ? (

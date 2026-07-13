@@ -42,7 +42,6 @@ import {
   deleteDueItem,
   settleDueItem,
 } from "../controllers/dueController";
-
 import { Liability } from "../types/liability";
 import { DEFAULT_LIABILITY } from "../constants/liability";
 import LiabilityEntry from "../components/Liability/LiabilityEntry";
@@ -438,144 +437,334 @@ export default function Home() {
       return;
     }
 
+    const selectedLiabilityId =
+      data.toLiabilityId ||
+      selectedDueForSettlement.linkedLiabilityId;
+
     const selectedLiabilityName =
       data.toLiabilityName ||
       selectedDueForSettlement.linkedLiabilityName ||
       selectedDueForSettlement.linkedAssetName;
 
-    const linkedLiability = liabilities.find(
-      (liability) => liability.liabilityName === selectedLiabilityName,
-    );
+    const linkedLiability =
+      liabilities.find(
+        (liability) =>
+          selectedLiabilityId
+            ? liability.id ===
+              selectedLiabilityId
+            : liability.liabilityName ===
+              selectedLiabilityName,
+      );
 
     const isLiabilityDue =
-      selectedDueForSettlement.module === "Liability" ||
+      selectedDueForSettlement.module ===
+        "Liability" ||
       Boolean(linkedLiability);
 
-    const linkedAsset = assets.find(
-      (asset) => asset.assetName === selectedDueForSettlement.linkedAssetName,
-    );
+    const linkedAsset =
+      assets.find(
+        (asset) =>
+          selectedDueForSettlement
+            .linkedAssetId
+            ? asset.id ===
+              selectedDueForSettlement
+                .linkedAssetId
+            : asset.assetGroup ===
+                selectedDueForSettlement
+                  .module &&
+              asset.assetName ===
+                selectedDueForSettlement
+                  .linkedAssetName,
+      );
 
-    const title = selectedDueForSettlement.title.toLowerCase();
+    const title =
+      selectedDueForSettlement.title
+        .toLowerCase();
 
     const isBusinessPrincipal =
-      selectedDueForSettlement.module === "Business" &&
+      selectedDueForSettlement.module ===
+        "Business" &&
       title.includes("principal");
 
     const isBusinessInterest =
-      selectedDueForSettlement.module === "Business" &&
+      selectedDueForSettlement.module ===
+        "Business" &&
       title.includes("interest");
 
     const isPersonalPayable =
-      selectedDueForSettlement.module === "Personal" &&
-      selectedDueForSettlement.dueType === "Payable";
+      selectedDueForSettlement.module ===
+        "Personal" &&
+      selectedDueForSettlement.dueType ===
+        "Payable";
 
     const isPersonalReceivable =
-      selectedDueForSettlement.module === "Personal" &&
-      selectedDueForSettlement.dueType === "Receivable";
+      selectedDueForSettlement.module ===
+        "Personal" &&
+      selectedDueForSettlement.dueType ===
+        "Receivable";
 
-    const settlementTransaction: Transaction = isLiabilityDue
-      ? {
-          ...DEFAULT_TRANSACTION,
-          module: "Liability",
-          liabilityType: linkedLiability?.liabilityType ?? "",
-          liabilityName: linkedLiability?.liabilityName ?? "",
-          transactionDate: data.paymentDate,
-          transactionType:
-            linkedLiability?.liabilityType === "Credit Card"
-              ? "Credit Card Payment"
-              : "EMI Payment",
-          category:
-            linkedLiability?.liabilityType === "Credit Card"
-              ? "Bill Payment"
-              : "Monthly EMI",
-          fromAssetName: data.fromAssetName,
-          toAssetName: "",
-          amount: data.amount,
-          principalAmount: data.principalAmount,
-          interestAmount: data.interestAmount,
-          remarks: data.remarks,
-        }
-      : isPersonalPayable
+    const settlementTransaction: Transaction =
+      isLiabilityDue
         ? {
             ...DEFAULT_TRANSACTION,
-            module: "Personal",
-            transactionDate: data.paymentDate,
-            transactionType: "Expense",
-            category: selectedDueForSettlement.title,
-            fromAssetName: data.fromAssetName,
+
+            module: "Liability",
+
+            liabilityType:
+              linkedLiability
+                ?.liabilityType ?? "",
+
+            liabilityId:
+              linkedLiability?.id ||
+              data.toLiabilityId,
+
+            liabilityName:
+              linkedLiability
+                ?.liabilityName ||
+              data.toLiabilityName,
+
+            transactionDate:
+              data.paymentDate,
+
+            transactionType:
+              linkedLiability
+                ?.liabilityType ===
+              "Credit Card"
+                ? "Credit Card Payment"
+                : "EMI Payment",
+
+            category:
+              linkedLiability
+                ?.liabilityType ===
+              "Credit Card"
+                ? "Bill Payment"
+                : "Monthly EMI",
+
+            fromAssetId:
+              data.fromAssetId,
+
+            fromAssetName:
+              data.fromAssetName,
+
+            toAssetId: "",
             toAssetName: "",
+
             amount: data.amount,
-            principalAmount: 0,
-            interestAmount: 0,
+
+            principalAmount:
+              data.principalAmount,
+
+            interestAmount:
+              data.interestAmount,
+
             remarks: data.remarks,
           }
-        : isPersonalReceivable
+        : isPersonalPayable
           ? {
               ...DEFAULT_TRANSACTION,
+
               module: "Personal",
-              transactionDate: data.paymentDate,
-              transactionType: "Income",
-              category: selectedDueForSettlement.title,
-              fromAssetName: "",
-              toAssetName: data.toAssetName,
+
+              transactionDate:
+                data.paymentDate,
+
+              transactionType:
+                "Expense",
+
+              category:
+                selectedDueForSettlement
+                  .title,
+
+              fromAssetId:
+                data.fromAssetId,
+
+              fromAssetName:
+                data.fromAssetName,
+
+              toAssetId: "",
+              toAssetName: "",
+
               amount: data.amount,
+
               principalAmount: 0,
               interestAmount: 0,
+
               remarks: data.remarks,
             }
-          : isBusinessPrincipal
+          : isPersonalReceivable
             ? {
                 ...DEFAULT_TRANSACTION,
-                module: "Business",
-                businessType: linkedAsset?.assetType ?? "",
-                transactionDate: data.paymentDate,
-                transactionType: "Principal Received",
-                category: "Part Payment",
-                fromAssetName:
-                  data.fromAssetName ||
-                  selectedDueForSettlement.linkedAssetName,
-                toAssetName: data.toAssetName,
+
+                module: "Personal",
+
+                transactionDate:
+                  data.paymentDate,
+
+                transactionType:
+                  "Income",
+
+                category:
+                  selectedDueForSettlement
+                    .title,
+
+                fromAssetId: "",
+                fromAssetName: "",
+
+                toAssetId:
+                  data.toAssetId,
+
+                toAssetName:
+                  data.toAssetName,
+
                 amount: data.amount,
+
                 principalAmount: 0,
                 interestAmount: 0,
-                remarks: data.remarks,
+
+                remarks:
+                  data.remarks,
               }
-            : isBusinessInterest
+            : isBusinessPrincipal
               ? {
                   ...DEFAULT_TRANSACTION,
+
                   module: "Business",
-                  businessType: linkedAsset?.assetType ?? "",
-                  transactionDate: data.paymentDate,
-                  transactionType: "Interest Received",
-                  category: selectedDueForSettlement.title,
-                  fromAssetName: "",
-                  toAssetName: data.toAssetName,
-                  amount: data.amount,
-                  principalAmount: 0,
-                  interestAmount: 0,
-                  remarks: data.remarks,
-                }
-              : {
-                  ...DEFAULT_TRANSACTION,
-                  module: selectedDueForSettlement.module,
+
                   businessType:
-                    selectedDueForSettlement.module === "Business"
-                      ? (linkedAsset?.assetType ?? "")
-                      : "",
-                  investmentType:
-                    selectedDueForSettlement.module === "Investment"
-                      ? (linkedAsset?.assetType ?? "")
-                      : "",
-                  transactionDate: data.paymentDate,
-                  transactionType: "Due Settlement",
-                  category: selectedDueForSettlement.dueType,
-                  fromAssetName: data.fromAssetName,
-                  toAssetName: data.toAssetName,
-                  amount: data.amount,
+                    linkedAsset
+                      ?.assetType ?? "",
+
+                  transactionDate:
+                    data.paymentDate,
+
+                  transactionType:
+                    "Principal Received",
+
+                  category:
+                    "Part Payment",
+
+                  fromAssetId:
+                    data.fromAssetId ||
+                    linkedAsset?.id ||
+                    selectedDueForSettlement
+                      .linkedAssetId,
+
+                  fromAssetName:
+                    data.fromAssetName ||
+                    linkedAsset
+                      ?.assetName ||
+                    selectedDueForSettlement
+                      .linkedAssetName,
+
+                  toAssetId:
+                    data.toAssetId,
+
+                  toAssetName:
+                    data.toAssetName,
+
+                  amount:
+                    data.amount,
+
                   principalAmount: 0,
                   interestAmount: 0,
-                  remarks: data.remarks,
-                };
+
+                  remarks:
+                    data.remarks,
+                }
+              : isBusinessInterest
+                ? {
+                    ...DEFAULT_TRANSACTION,
+
+                    module: "Business",
+
+                    businessType:
+                      linkedAsset
+                        ?.assetType ?? "",
+
+                    transactionDate:
+                      data.paymentDate,
+
+                    transactionType:
+                      "Interest Received",
+
+                    category:
+                      selectedDueForSettlement
+                        .title,
+
+                    fromAssetId: "",
+                    fromAssetName: "",
+
+                    toAssetId:
+                      data.toAssetId,
+
+                    toAssetName:
+                      data.toAssetName,
+
+                    amount:
+                      data.amount,
+
+                    principalAmount: 0,
+                    interestAmount: 0,
+
+                    remarks:
+                      data.remarks,
+                  }
+                : {
+                    ...DEFAULT_TRANSACTION,
+
+                    module:
+                      selectedDueForSettlement
+                        .module,
+
+                    businessType:
+                      selectedDueForSettlement
+                        .module ===
+                      "Business"
+                        ? (linkedAsset
+                            ?.assetType ??
+                          "")
+                        : "",
+
+                    investmentType:
+                      selectedDueForSettlement
+                        .module ===
+                      "Investment"
+                        ? (linkedAsset
+                            ?.assetType ??
+                          "")
+                        : "",
+
+                    transactionDate:
+                      data.paymentDate,
+
+                    transactionType:
+                      "Due Settlement",
+
+                    category:
+                      selectedDueForSettlement
+                        .dueType,
+
+                    fromAssetId:
+                      data.fromAssetId,
+
+                    fromAssetName:
+                      data.fromAssetName,
+
+                    toAssetId:
+                      data.toAssetId,
+
+                    toAssetName:
+                      data.toAssetName,
+
+                    amount:
+                      data.amount,
+
+                    principalAmount: 0,
+                    interestAmount: 0,
+
+                    remarks:
+                      data.remarks,
+                  };
 
     try {
       const createdTransaction = await saveTransactionToSupabase(

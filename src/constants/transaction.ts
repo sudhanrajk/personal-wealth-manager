@@ -6,27 +6,28 @@ export const DEFAULT_TRANSACTION: Transaction = {
   module: "Personal",
 
   businessType: "",
-
   investmentType: "",
 
   liabilityType: "",
 
+  liabilityId: "",
   liabilityName: "",
 
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: new Date()
+    .toISOString()
+    .split("T")[0],
 
   transactionType: "",
-
   category: "",
 
+  fromAssetId: "",
   fromAssetName: "",
 
+  toAssetId: "",
   toAssetName: "",
 
   amount: 0,
-
   principalAmount: 0,
-
   interestAmount: 0,
 
   remarks: "",
@@ -34,8 +35,6 @@ export const DEFAULT_TRANSACTION: Transaction = {
   status: "Active",
 
   createdAt: "",
-
   updatedAt: "",
-
   deletedAt: "",
 };

@@ -6,6 +6,7 @@ import type { Liability } from "../../types/liability";
 import type { Transaction } from "../../types/transaction";
 
 import { validateTransaction } from "../../postingEngine/validateTransaction";
+
 import {
   getTransactionRule,
   type LiabilityEffect,
@@ -14,37 +15,63 @@ import {
 type DueRow = {
   id: string;
 
-  due_type: "Receivable" | "Payable";
+  due_type:
+    | "Receivable"
+    | "Payable";
+
   module: DueItem["module"];
 
   linked_asset_id: string | null;
   linked_asset_name: string | null;
 
-  linked_liability_id: string | null;
-  linked_liability_name: string | null;
+  linked_liability_id:
+    | string
+    | null;
+
+  linked_liability_name:
+    | string
+    | null;
 
   party_name: string | null;
   title: string;
 
-  amount_type: "Fixed" | "Percentage";
+  amount_type:
+    | "Fixed"
+    | "Percentage";
+
   amount: number | string;
   percentage: number | string;
   base_amount: number | string;
 
-  frequency: DueItem["frequency"];
+  frequency:
+    DueItem["frequency"];
 
-  due_day: number | string | null;
+  due_day:
+    | number
+    | string
+    | null;
+
   due_date: string;
   start_date: string;
   end_date: string | null;
 
-  reminder_days_before: number | string;
+  reminder_days_before:
+    | number
+    | string;
 
   status: "Active" | "Closed";
 
-  last_generated_month: string | null;
-  last_settled_due_date: string | null;
-  last_settlement_transaction_id: string | null;
+  last_generated_month:
+    | string
+    | null;
+
+  last_settled_due_date:
+    | string
+    | null;
+
+  last_settlement_transaction_id:
+    | string
+    | null;
 
   remarks: string | null;
 
@@ -83,57 +110,96 @@ const DUE_COLUMNS = `
   deleted_at
 `;
 
-function mapDueRow(row: DueRow): DueItem {
+function mapDueRow(
+  row: DueRow,
+): DueItem {
   return {
     id: row.id,
 
     dueType: row.due_type,
     module: row.module,
 
-    linkedAssetName: row.linked_asset_name ?? "",
+    linkedAssetId:
+      row.linked_asset_id ?? "",
+
+    linkedAssetName:
+      row.linked_asset_name ?? "",
+
+    linkedLiabilityId:
+      row.linked_liability_id ?? "",
+
     linkedLiabilityName:
       row.linked_liability_name ?? "",
 
-    partyName: row.party_name ?? "",
+    partyName:
+      row.party_name ?? "",
+
     title: row.title,
 
-    amountType: row.amount_type,
+    amountType:
+      row.amount_type,
+
     amount: Number(row.amount),
-    percentage: Number(row.percentage),
-    baseAmount: Number(row.base_amount),
+
+    percentage: Number(
+      row.percentage,
+    ),
+
+    baseAmount: Number(
+      row.base_amount,
+    ),
 
     frequency: row.frequency,
 
-    dueDay: Number(row.due_day ?? 0),
+    dueDay: Number(
+      row.due_day ?? 0,
+    ),
+
     dueDate: row.due_date,
     startDate: row.start_date,
-    endDate: row.end_date ?? "",
 
-    reminderDaysBefore: Number(
-      row.reminder_days_before,
-    ),
+    endDate:
+      row.end_date ?? "",
+
+    reminderDaysBefore:
+      Number(
+        row.reminder_days_before,
+      ),
 
     status: row.status,
 
     lastGeneratedMonth:
       row.last_generated_month ?? "",
+
     lastSettledDueDate:
       row.last_settled_due_date ?? "",
-    lastSettlementTransactionId:
-      row.last_settlement_transaction_id ?? "",
 
-    remarks: row.remarks ?? "",
+    lastSettlementTransactionId:
+      row.last_settlement_transaction_id ??
+      "",
+
+    remarks:
+      row.remarks ?? "",
 
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    deletedAt: row.deleted_at ?? "",
+
+    deletedAt:
+      row.deleted_at ?? "",
   };
 }
 
-function getRpcDueRow(data: unknown): DueRow {
-  const row = Array.isArray(data) ? data[0] : data;
+function getRpcDueRow(
+  data: unknown,
+): DueRow {
+  const row = Array.isArray(data)
+    ? data[0]
+    : data;
 
-  if (!row || typeof row !== "object") {
+  if (
+    !row ||
+    typeof row !== "object"
+  ) {
     throw new Error(
       "Supabase completed the request but did not return the Due.",
     );
@@ -142,37 +208,116 @@ function getRpcDueRow(data: unknown): DueRow {
   return row as DueRow;
 }
 
-function getActiveAssetByName(
+function resolveAsset(
   assets: Asset[],
+  assetId: string,
   assetName: string,
+  module?: DueItem["module"],
 ) {
+  const activeAssets = assets.filter(
+    (asset) =>
+      asset.status === "Active" &&
+      (!module ||
+        module === "Liability" ||
+        asset.assetGroup === module),
+  );
+
+  if (assetId) {
+    const selected =
+      activeAssets.find(
+        (asset) =>
+          asset.id === assetId,
+      );
+
+    if (!selected) {
+      throw new Error(
+        "Linked Asset is invalid or inactive.",
+      );
+    }
+
+    return selected;
+  }
+
   if (!assetName) {
     return undefined;
   }
 
-  return assets.find(
+  const matches = activeAssets.filter(
     (asset) =>
-      asset.status === "Active" &&
       asset.assetName === assetName,
+  );
+
+  if (matches.length === 1) {
+    return matches[0];
+  }
+
+  if (matches.length > 1) {
+    throw new Error(
+      "Linked Asset name is ambiguous. Select the Asset again so PWM can save its UUID.",
+    );
+  }
+
+  throw new Error(
+    "Linked Asset is invalid or inactive.",
   );
 }
 
-function getActiveLiabilityByName(
+function resolveLiability(
   liabilities: Liability[],
+  liabilityId: string,
   liabilityName: string,
 ) {
+  const activeLiabilities =
+    liabilities.filter(
+      (liability) =>
+        liability.status === "Active",
+    );
+
+  if (liabilityId) {
+    const selected =
+      activeLiabilities.find(
+        (liability) =>
+          liability.id === liabilityId,
+      );
+
+    if (!selected) {
+      throw new Error(
+        "Linked Liability is invalid or inactive.",
+      );
+    }
+
+    return selected;
+  }
+
   if (!liabilityName) {
     return undefined;
   }
 
-  return liabilities.find(
-    (liability) =>
-      liability.status === "Active" &&
-      liability.liabilityName === liabilityName,
+  const matches =
+    activeLiabilities.filter(
+      (liability) =>
+        liability.liabilityName ===
+        liabilityName,
+    );
+
+  if (matches.length === 1) {
+    return matches[0];
+  }
+
+  if (matches.length > 1) {
+    throw new Error(
+      "Linked Liability name is ambiguous. Select the Liability again.",
+    );
+  }
+
+  throw new Error(
+    "Linked Liability is invalid or inactive.",
   );
 }
 
-function validateDue(dueItem: DueItem) {
+function validateDue(
+  dueItem: DueItem,
+) {
   if (!dueItem.dueType) {
     return "Due type is required.";
   }
@@ -191,17 +336,20 @@ function validateDue(dueItem: DueItem) {
 
   if (
     dueItem.module === "Liability" &&
+    !dueItem.linkedLiabilityId &&
     !dueItem.linkedLiabilityName
   ) {
-    return "Linked liability is required.";
+    return "Linked Liability is required.";
   }
 
   if (
     dueItem.module !== "Liability" &&
-    dueItem.dueType === "Receivable" &&
+    dueItem.dueType ===
+      "Receivable" &&
+    !dueItem.linkedAssetId &&
     !dueItem.linkedAssetName
   ) {
-    return "Linked asset is required for receivable dues.";
+    return "Linked Asset is required for Receivable Dues.";
   }
 
   if (!dueItem.frequency) {
@@ -209,35 +357,45 @@ function validateDue(dueItem: DueItem) {
   }
 
   const dueDate =
-    dueItem.dueDate || dueItem.startDate;
+    dueItem.dueDate ||
+    dueItem.startDate;
 
   if (!dueDate) {
     return "Due date is required.";
   }
 
   if (
-    dueItem.amountType === "Fixed" &&
+    dueItem.amountType ===
+      "Fixed" &&
     dueItem.amount <= 0
   ) {
     return "Amount should be greater than zero.";
   }
 
-  if (dueItem.amountType === "Percentage") {
-    if (dueItem.baseAmount <= 0) {
+  if (
+    dueItem.amountType ===
+    "Percentage"
+  ) {
+    if (
+      dueItem.baseAmount <= 0
+    ) {
       return "Base amount should be greater than zero.";
     }
 
-    if (dueItem.percentage <= 0) {
+    if (
+      dueItem.percentage <= 0
+    ) {
       return "Percentage should be greater than zero.";
     }
   }
 
   if (
-    dueItem.frequency !== "One Time" &&
+    dueItem.frequency !==
+      "One Time" &&
     dueItem.endDate &&
     dueItem.endDate < dueDate
   ) {
-    return "End date cannot be before due date.";
+    return "End date cannot be before Due date.";
   }
 
   return null;
@@ -257,7 +415,8 @@ function getLiabilityPosting(
     transaction.liabilityType,
   );
 
-  const effect = rule?.liabilityEffect ?? "none";
+  const effect =
+    rule?.liabilityEffect ?? "none";
 
   if (effect === "none") {
     return {
@@ -268,11 +427,13 @@ function getLiabilityPosting(
 
   if (
     effect === "decrease" &&
-    transaction.transactionType === "EMI Payment"
+    transaction.transactionType ===
+      "EMI Payment"
   ) {
     return {
       effect,
-      amount: transaction.principalAmount,
+      amount:
+        transaction.principalAmount,
     };
   }
 
@@ -294,7 +455,9 @@ function getDueErrorMessage(
     ? ` ${error.details}`
     : "";
 
-  const hint = error.hint ? ` ${error.hint}` : "";
+  const hint = error.hint
+    ? ` ${error.hint}`
+    : "";
 
   return `Unable to ${operation} Due: ${error.message}${details}${hint}`;
 }
@@ -304,19 +467,29 @@ export async function getDuesFromSupabase(): Promise<
 > {
   const supabase = createClient();
 
-  const { data, error } = await supabase
-    .from("dues")
-    .select(DUE_COLUMNS)
-    .order("due_date", { ascending: true })
-    .order("created_at", { ascending: true });
+  const { data, error } =
+    await supabase
+      .from("dues")
+      .select(DUE_COLUMNS)
+      .order("due_date", {
+        ascending: true,
+      })
+      .order("created_at", {
+        ascending: true,
+      });
 
   if (error) {
     throw new Error(
-      getDueErrorMessage("load", error),
+      getDueErrorMessage(
+        "load",
+        error,
+      ),
     );
   }
 
-  return ((data ?? []) as DueRow[]).map(mapDueRow);
+  return (
+    (data ?? []) as DueRow[]
+  ).map(mapDueRow);
 }
 
 export async function saveDueToSupabase(
@@ -324,100 +497,145 @@ export async function saveDueToSupabase(
   assets: Asset[],
   liabilities: Liability[],
 ): Promise<DueItem> {
-  const validationError = validateDue(dueItem);
+  const validationError =
+    validateDue(dueItem);
 
   if (validationError) {
-    throw new Error(validationError);
+    throw new Error(
+      validationError,
+    );
   }
 
-  const linkedAsset = getActiveAssetByName(
-    assets,
-    dueItem.linkedAssetName,
-  );
+  const linkedAsset =
+    resolveAsset(
+      assets,
+      dueItem.linkedAssetId,
+      dueItem.linkedAssetName,
+      dueItem.module,
+    );
 
   const linkedLiability =
-    getActiveLiabilityByName(
+    resolveLiability(
       liabilities,
+      dueItem.linkedLiabilityId,
       dueItem.linkedLiabilityName,
     );
 
   const dueDate =
-    dueItem.dueDate || dueItem.startDate;
+    dueItem.dueDate ||
+    dueItem.startDate;
 
   const supabase = createClient();
 
-  const { data, error } = await supabase.rpc(
-    "save_pwm_due",
-    {
-      p_due_type: dueItem.dueType,
-      p_module: dueItem.module,
+  const { data, error } =
+    await supabase.rpc(
+      "save_pwm_due",
+      {
+        p_due_type:
+          dueItem.dueType,
 
-      p_linked_asset_id:
-        linkedAsset?.id ?? null,
-      p_linked_liability_id:
-        linkedLiability?.id ?? null,
+        p_module:
+          dueItem.module,
 
-      p_party_name: dueItem.partyName,
-      p_title: dueItem.title,
+        p_linked_asset_id:
+          linkedAsset?.id ?? null,
 
-      p_amount_type: dueItem.amountType,
-      p_amount: dueItem.amount,
-      p_percentage: dueItem.percentage,
-      p_base_amount: dueItem.baseAmount,
+        p_linked_liability_id:
+          linkedLiability?.id ??
+          null,
 
-      p_frequency: dueItem.frequency,
-      p_due_date: dueDate,
-      p_end_date:
-        dueItem.frequency === "One Time"
-          ? null
-          : dueItem.endDate || null,
+        p_party_name:
+          dueItem.partyName,
 
-      p_reminder_days_before:
-        dueItem.reminderDaysBefore,
+        p_title: dueItem.title,
 
-      p_remarks: dueItem.remarks || "",
-      p_last_generated_month:
-        dueItem.lastGeneratedMonth || "",
+        p_amount_type:
+          dueItem.amountType,
 
-      p_due_id: dueItem.id || null,
-    },
-  );
+        p_amount: dueItem.amount,
+
+        p_percentage:
+          dueItem.percentage,
+
+        p_base_amount:
+          dueItem.baseAmount,
+
+        p_frequency:
+          dueItem.frequency,
+
+        p_due_date: dueDate,
+
+        p_end_date:
+          dueItem.frequency ===
+          "One Time"
+            ? null
+            : dueItem.endDate ||
+              null,
+
+        p_reminder_days_before:
+          dueItem
+            .reminderDaysBefore,
+
+        p_remarks:
+          dueItem.remarks || "",
+
+        p_last_generated_month:
+          dueItem
+            .lastGeneratedMonth ||
+          "",
+
+        p_due_id:
+          dueItem.id || null,
+      },
+    );
 
   if (error) {
     throw new Error(
       getDueErrorMessage(
-        dueItem.id ? "update" : "create",
+        dueItem.id
+          ? "update"
+          : "create",
         error,
       ),
     );
   }
 
-  return mapDueRow(getRpcDueRow(data));
+  return mapDueRow(
+    getRpcDueRow(data),
+  );
 }
 
 export async function closeDueInSupabase(
   id: string,
 ): Promise<DueItem> {
   if (!id) {
-    throw new Error("Due ID is required.");
+    throw new Error(
+      "Due ID is required.",
+    );
   }
 
   const supabase = createClient();
 
-  const { data, error } = await supabase.rpc(
-    "close_pwm_due",
-    {
-      p_due_id: id,
-    },
-  );
+  const { data, error } =
+    await supabase.rpc(
+      "close_pwm_due",
+      {
+        p_due_id: id,
+      },
+    );
 
   if (error) {
     throw new Error(
-      getDueErrorMessage("close", error),
+      getDueErrorMessage(
+        "close",
+        error,
+      ),
     );
   }
 
-  return mapDueRow(getRpcDueRow(data));
+  return mapDueRow(
+    getRpcDueRow(data),
+  );
 }
 
 export async function settleDueInSupabase(
@@ -428,87 +646,128 @@ export async function settleDueInSupabase(
   liabilities: Liability[],
 ): Promise<DueItem> {
   if (!dueItem.id) {
-    throw new Error("Due ID is required.");
+    throw new Error(
+      "Due ID is required.",
+    );
   }
 
-  const validationError = validateTransaction(
-    transaction,
-    assets,
-    liabilities,
-  );
+  const validationError =
+    validateTransaction(
+      transaction,
+      assets,
+      liabilities,
+    );
 
   if (validationError) {
-    throw new Error(validationError);
+    throw new Error(
+      validationError,
+    );
   }
 
-  const fromAsset = getActiveAssetByName(
-    assets,
-    transaction.fromAssetName,
-  );
+  const fromAsset =
+    resolveAsset(
+      assets,
+      transaction.fromAssetId,
+      transaction.fromAssetName,
+    );
 
-  const toAsset = getActiveAssetByName(
-    assets,
-    transaction.toAssetName,
-  );
+  const toAsset =
+    resolveAsset(
+      assets,
+      transaction.toAssetId,
+      transaction.toAssetName,
+    );
 
-  const liability = getActiveLiabilityByName(
-    liabilities,
-    transaction.liabilityName,
-  );
+  const liability =
+    resolveLiability(
+      liabilities,
+      transaction.liabilityId,
+      transaction.liabilityName,
+    );
 
   const liabilityPosting =
     getLiabilityPosting(transaction);
 
   const supabase = createClient();
 
-  const { data, error } = await supabase.rpc(
-    "settle_pwm_due",
-    {
-      p_due_id: dueItem.id,
-      p_next_due_date:
-        dueItem.frequency === "One Time"
-          ? null
-          : nextDueDate,
+  const { data, error } =
+    await supabase.rpc(
+      "settle_pwm_due",
+      {
+        p_due_id: dueItem.id,
 
-      p_transaction_date:
-        transaction.transactionDate,
-      p_module: transaction.module,
+        p_next_due_date:
+          dueItem.frequency ===
+          "One Time"
+            ? null
+            : nextDueDate,
 
-      p_business_type:
-        transaction.businessType || "",
-      p_investment_type:
-        transaction.investmentType || "",
-      p_liability_type:
-        transaction.liabilityType || "",
+        p_transaction_date:
+          transaction
+            .transactionDate,
 
-      p_category: transaction.category,
-      p_transaction_type:
-        transaction.transactionType,
+        p_module:
+          transaction.module,
 
-      p_from_asset_id: fromAsset?.id ?? null,
-      p_to_asset_id: toAsset?.id ?? null,
-      p_liability_id: liability?.id ?? null,
+        p_business_type:
+          transaction.businessType ||
+          "",
 
-      p_amount: transaction.amount,
-      p_principal_amount:
-        transaction.principalAmount || 0,
-      p_interest_amount:
-        transaction.interestAmount || 0,
+        p_investment_type:
+          transaction.investmentType ||
+          "",
 
-      p_remarks: transaction.remarks || "",
+        p_liability_type:
+          transaction.liabilityType ||
+          "",
 
-      p_liability_effect:
-        liabilityPosting.effect,
-      p_liability_posting_amount:
-        liabilityPosting.amount,
-    },
-  );
+        p_category:
+          transaction.category,
+
+        p_transaction_type:
+          transaction.transactionType,
+
+        p_from_asset_id:
+          fromAsset?.id ?? null,
+
+        p_to_asset_id:
+          toAsset?.id ?? null,
+
+        p_liability_id:
+          liability?.id ?? null,
+
+        p_amount:
+          transaction.amount,
+
+        p_principal_amount:
+          transaction.principalAmount ||
+          0,
+
+        p_interest_amount:
+          transaction.interestAmount ||
+          0,
+
+        p_remarks:
+          transaction.remarks || "",
+
+        p_liability_effect:
+          liabilityPosting.effect,
+
+        p_liability_posting_amount:
+          liabilityPosting.amount,
+      },
+    );
 
   if (error) {
     throw new Error(
-      getDueErrorMessage("settle", error),
+      getDueErrorMessage(
+        "settle",
+        error,
+      ),
     );
   }
 
-  return mapDueRow(getRpcDueRow(data));
+  return mapDueRow(
+    getRpcDueRow(data),
+  );
 }
