@@ -1,19 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import {
+  type FormEvent,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+
+import { createClient } from "../../../lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [email, setEmail] =
+    useState("");
 
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+  const [password, setPassword] =
+    useState("");
+
+  const [message, setMessage] =
+    useState("");
+
+  const [
+    isSubmitting,
+    setIsSubmitting,
+  ] = useState(false);
+
+  async function handleLogin(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
 
     setMessage("");
@@ -22,10 +37,11 @@ export default function LoginPage() {
     try {
       const supabase = createClient();
 
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { error } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
       if (error) {
         setMessage(error.message);
@@ -36,7 +52,9 @@ export default function LoginPage() {
       router.refresh();
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Unable to complete login.",
+        error instanceof Error
+          ? error.message
+          : "Unable to complete login.",
       );
     } finally {
       setIsSubmitting(false);
@@ -44,93 +62,91 @@ export default function LoginPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        padding: "24px",
-        background: "#f8fafc",
-      }}
-    >
-      <section
-        style={{
-          width: "100%",
-          maxWidth: "420px",
-          padding: "32px",
-          border: "1px solid #d1d5db",
-          borderRadius: "12px",
-          background: "#ffffff",
-        }}
-      >
-        <h1 style={{ marginTop: 0 }}>PWM Login</h1>
+    <main className="grid min-h-screen place-items-center bg-gray-50 p-6">
+      <section className="w-full max-w-md rounded-xl border bg-white p-8 shadow-sm">
+        <h1 className="text-3xl font-bold text-purple-700">
+          PWM Login
+        </h1>
 
-        <p style={{ color: "#475569" }}>
-          Sign in to your Personal Wealth Manager.
+        <p className="mt-2 text-gray-600">
+          Sign in to your Personal Wealth
+          Management Platform.
         </p>
 
-        <form onSubmit={handleLogin} style={{ display: "grid", gap: "16px" }}>
-          <label style={{ display: "grid", gap: "6px" }}>
-            Email
+        <form
+          onSubmit={handleLogin}
+          className="mt-6 grid gap-4"
+        >
+          <label className="grid gap-1.5">
+            <span className="font-medium">
+              Email
+            </span>
+
             <input
               type="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) =>
+                setEmail(event.target.value)
+              }
               required
               autoComplete="email"
-              style={{
-                padding: "10px 12px",
-                border: "1px solid #94a3b8",
-                borderRadius: "6px",
-              }}
+              className="rounded border border-gray-400 px-3 py-2"
             />
           </label>
 
-          <label style={{ display: "grid", gap: "6px" }}>
-            Password
+          <label className="grid gap-1.5">
+            <span className="font-medium">
+              Password
+            </span>
+
             <input
               type="password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) =>
+                setPassword(
+                  event.target.value,
+                )
+              }
               required
               autoComplete="current-password"
-              style={{
-                padding: "10px 12px",
-                border: "1px solid #94a3b8",
-                borderRadius: "6px",
-              }}
+              className="rounded border border-gray-400 px-3 py-2"
             />
           </label>
+
+          <div className="text-right">
+            <Link
+              href="/auth/forgot-password"
+              className="text-sm font-semibold text-purple-700 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            style={{
-              padding: "11px 16px",
-              border: 0,
-              borderRadius: "6px",
-              cursor: isSubmitting ? "not-allowed" : "pointer",
-            }}
+            className="cursor-pointer rounded bg-purple-700 px-4 py-2.5 font-semibold text-white hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? "Signing in..." : "Sign in"}
+            {isSubmitting
+              ? "Signing in..."
+              : "Sign in"}
           </button>
         </form>
 
         {message && (
-          <p
-            style={{
-              marginTop: "16px",
-              padding: "10px",
-              background: "#fef2f2",
-              borderRadius: "6px",
-            }}
-          >
+          <p className="mt-4 rounded bg-red-50 p-3 text-red-700">
             {message}
           </p>
         )}
 
-        <p style={{ marginBottom: 0, marginTop: "20px" }}>
-          New to PWM? <Link href="/auth/sign-up">Create an account</Link>
+        <p className="mt-5 text-center">
+          New to PWM?{" "}
+          <Link
+            href="/auth/sign-up"
+            className="font-semibold text-purple-700 hover:underline"
+          >
+            Create an account
+          </Link>
         </p>
       </section>
     </main>

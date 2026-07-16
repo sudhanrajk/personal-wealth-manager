@@ -43,6 +43,7 @@ import LiabilitySummary from "../components/Liability/LiabilitySummary";
 import LiabilityTable from "../components/Liability/LiabilityTable";
 
 import ReportsView from "../components/Reports/ReportsView";
+import AccountMenu from "../components/Auth/AccountMenu";
 
 import {
   FaChartPie,
@@ -815,12 +816,18 @@ export default function Home() {
           <p className="text-gray-500"></p>
         </div>
 
-        <div className="text-right">
-          <p className="text-sm text-gray-500">Net Worth</p>
+        <div className="flex items-center gap-4">
+          <div className="text-right">
+            <p className="text-sm text-gray-500">
+              Net Worth
+            </p>
 
-          <p className="text-2xl font-bold text-teal-600">
-            ₹{netWorth.toLocaleString("en-IN")}
-          </p>
+            <p className="text-2xl font-bold text-teal-600">
+              ₹{netWorth.toLocaleString("en-IN")}
+            </p>
+          </div>
+
+          <AccountMenu />
         </div>
       </div>
 
