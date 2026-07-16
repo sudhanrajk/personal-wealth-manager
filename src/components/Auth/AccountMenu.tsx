@@ -15,6 +15,9 @@ export default function AccountMenu() {
   const [email, setEmail] =
     useState("");
 
+  const [errorMessage, setErrorMessage] =
+    useState("");
+
   const [isSigningOut, setIsSigningOut] =
     useState(false);
 
@@ -41,6 +44,7 @@ export default function AccountMenu() {
   }, []);
 
   async function handleSignOut() {
+    setErrorMessage("");
     setIsSigningOut(true);
 
     try {
@@ -50,7 +54,7 @@ export default function AccountMenu() {
         await supabase.auth.signOut();
 
       if (error) {
-        alert(error.message);
+        setErrorMessage(error.message);
         return;
       }
 
@@ -62,23 +66,26 @@ export default function AccountMenu() {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="hidden text-right lg:block">
-        <p className="text-xs text-gray-500">
-          Signed in
-        </p>
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {errorMessage && (
+        <span className="text-sm font-semibold text-red-700">
+          {errorMessage}
+        </span>
+      )}
 
-        <p
-          className="max-w-52 truncate text-sm font-semibold text-gray-700"
+      <p className="text-sm text-gray-600">
+        Signed in: {" "}
+        <span
+          className="font-semibold text-gray-900"
           title={email}
         >
           {email || "PWM User"}
-        </p>
-      </div>
+        </span>
+      </p>
 
       <Link
         href="/auth/update-password"
-        className="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+        className="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
       >
         Change Password
       </Link>

@@ -84,7 +84,16 @@ function getUniqueIdByName(
 }
 
 function getAssetLabel(asset: Asset) {
-  return `${asset.assetName} — ${asset.assetGroup} / ${asset.assetType}`;
+  const balance = asset.currentValue.toLocaleString(
+    "en-IN",
+  );
+
+  const negativeRule =
+    asset.allowNegativeBalance
+      ? " • Negative allowed"
+      : "";
+
+  return `${asset.assetName} — ${asset.assetGroup} / ${asset.assetType} — ₹${balance}${negativeRule}`;
 }
 
 export default function DueSettlementEntry({

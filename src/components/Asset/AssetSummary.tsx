@@ -1,54 +1,92 @@
-import SummaryCard from "../Common/SummaryCard";
 import { Asset } from "../../types/asset";
 
-type AssetSummaryProps = {
+type Props = {
   assets: Asset[];
 };
 
-export default function AssetSummary({ assets }: AssetSummaryProps) {
-  const activeAssets = assets.filter((asset) => asset.status === "Active");
-  const closedAssets = assets.filter((asset) => asset.status === "Closed");
+type SummaryItem = {
+  label: string;
+  value: string | number;
+};
 
-  const personalAssets = activeAssets.filter(
-    (asset) => asset.assetGroup === "Personal",
-  ).length;
-
-  const businessAssets = activeAssets.filter(
-    (asset) => asset.assetGroup === "Business",
-  ).length;
-
-  const investmentAssets = activeAssets.filter(
-    (asset) => asset.assetGroup === "Investment",
-  ).length;
-
-  const otherAssets = activeAssets.filter(
-    (asset) => asset.assetGroup === "Other",
-  ).length;
-
-  const totalValue = activeAssets.reduce(
-    (sum, asset) => sum + asset.currentValue,
-    0,
+export default function AssetSummary({
+  assets,
+}: Props) {
+  const activeAssets = assets.filter(
+    (asset) => asset.status === "Active",
   );
 
+  const items: SummaryItem[] = [
+    {
+      label: "Total Assets",
+      value: assets.length,
+    },
+    {
+      label: "Active",
+      value: activeAssets.length,
+    },
+    {
+      label: "Closed",
+      value: assets.filter(
+        (asset) => asset.status === "Closed",
+      ).length,
+    },
+    {
+      label: "Personal",
+      value: activeAssets.filter(
+        (asset) =>
+          asset.assetGroup === "Personal",
+      ).length,
+    },
+    {
+      label: "Business",
+      value: activeAssets.filter(
+        (asset) =>
+          asset.assetGroup === "Business",
+      ).length,
+    },
+    {
+      label: "Investment",
+      value: activeAssets.filter(
+        (asset) =>
+          asset.assetGroup === "Investment",
+      ).length,
+    },
+    {
+      label: "Other",
+      value: activeAssets.filter(
+        (asset) =>
+          asset.assetGroup === "Other",
+      ).length,
+    },
+    {
+      label: "Current Value",
+      value: `₹${activeAssets
+        .reduce(
+          (sum, asset) =>
+            sum + asset.currentValue,
+          0,
+        )
+        .toLocaleString("en-IN")}`,
+    },
+  ];
+
   return (
-    <div className="mt-6 grid gap-4 md:grid-cols-6">
-      <SummaryCard title="Total Assets" value={assets.length} />
+    <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className="rounded-lg border bg-white p-3 shadow-sm"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            {item.label}
+          </p>
 
-      <SummaryCard title="Active" value={activeAssets.length} />
-
-      <SummaryCard title="Closed" value={closedAssets.length} />
-
-      <SummaryCard title="Personal" value={personalAssets} />
-
-      <SummaryCard
-        title="Business / Investment / Other"
-        value={`${businessAssets} / ${investmentAssets} / ${otherAssets}`}
-      />
-
-      <SummaryCard
-        title="Current Value"
-        value={`₹${totalValue.toLocaleString("en-IN")}`}
-      />
+          <p className="mt-1 text-xl font-bold text-gray-900">
+            {item.value}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

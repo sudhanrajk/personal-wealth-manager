@@ -34,7 +34,10 @@ import DueAlertPanel from "../components/Dues/DueAlertPanel";
 import DueSettlementEntry, {
   DueSettlementData,
 } from "../components/Dues/DueSettlementEntry";
-import { getFollowingDueDate } from "../utils/dueCalculations";
+import {
+  getDueAlert,
+  getFollowingDueDate,
+} from "../utils/dueCalculations";
 
 import { Liability } from "../types/liability";
 import { DEFAULT_LIABILITY } from "../constants/liability";
@@ -45,6 +48,7 @@ import LiabilityTable from "../components/Liability/LiabilityTable";
 import ReportsView from "../components/Reports/ReportsView";
 import AccountMenu from "../components/Auth/AccountMenu";
 import EntryModal from "../components/Common/EntryModal";
+import FeedbackDialog from "../components/Common/FeedbackDialog";
 
 import {
   FaChartPie,
@@ -98,6 +102,62 @@ function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
+type FeedbackMessage = {
+  title: string;
+  lines: string[];
+};
+
+function getErrorText(
+  error: unknown,
+  fallback: string,
+) {
+  return error instanceof Error
+    ? error.message
+    : fallback;
+}
+
+function formatErrorAmount(value: string) {
+  const amount = Number(
+    value.replaceAll(",", ""),
+  );
+
+  if (!Number.isFinite(amount)) {
+    return value;
+  }
+
+  return amount.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function getFeedbackLines(
+  rawMessage: string,
+) {
+  const message = rawMessage
+    .replace(
+      /^Unable to [^:]+:\s*/i,
+      "",
+    )
+    .trim();
+
+  const balanceMatch = message.match(
+    /Insufficient balance in Asset "([^"]+)"\. Available balance is (-?[\d,]+(?:\.\d+)?), but the posting would make it (-?[\d,]+(?:\.\d+)?)\.?/i,
+  );
+
+  if (balanceMatch) {
+    const [, assetName, available] =
+      balanceMatch;
+
+    return [
+      `Insufficient balance in "${assetName}".`,
+      `Available balance is ${formatErrorAmount(available)}.`,
+    ];
+  }
+
+  return [message || "An unexpected error occurred."];
+}
+
 export default function Home() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [asset, setAsset] = useState<Asset>(DEFAULT_ASSET);
@@ -132,6 +192,22 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
 
+  const [feedback, setFeedback] =
+    useState<FeedbackMessage | null>(null);
+
+  function showError(
+    title: string,
+    error: unknown,
+    fallback: string,
+  ) {
+    setFeedback({
+      title,
+      lines: getFeedbackLines(
+        getErrorText(error, fallback),
+      ),
+    });
+  }
+
   const loadAllData = useCallback(async () => {
     const [
       assetsData,
@@ -159,10 +235,10 @@ export default function Home() {
       try {
         await loadAllData();
       } catch (error) {
-        alert(
-          error instanceof Error
-            ? error.message
-            : "Unable to load PWM data from Supabase.",
+        showError(
+          "Unable to load PWM data:",
+          error,
+          "Unable to load PWM data from Supabase.",
         );
       } finally {
         setLoaded(true);
@@ -199,9 +275,17 @@ export default function Home() {
       return true;
     }
 
-    const dueDate = dueItem.dueDate || dueItem.startDate;
+    const dueDate =
+      dueItem.dueDate || dueItem.startDate;
 
-    return dueDate.startsWith(dueMonthFilter);
+    const isOverdue =
+      dueItem.status === "Active" &&
+      getDueAlert(dueItem).status === "Overdue";
+
+    return (
+      isOverdue ||
+      dueDate.startsWith(dueMonthFilter)
+    );
   });
 
   if (!loaded) return null;
@@ -210,10 +294,10 @@ export default function Home() {
     try {
       await loadAllData();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to refresh PWM data.",
+      showError(
+        "Unable to refresh PWM data:",
+        error,
+        "Unable to refresh PWM data.",
       );
     }
   }
@@ -225,8 +309,10 @@ export default function Home() {
 
       handleClearAsset();
     } catch (error) {
-      alert(
-        error instanceof Error ? error.message : "Unable to save the Asset.",
+      showError(
+        "Unable to save Asset:",
+        error,
+        "Unable to save the Asset.",
       );
     }
   }
@@ -245,8 +331,10 @@ export default function Home() {
       await closeAssetInSupabase(id);
       await loadAllData();
     } catch (error) {
-      alert(
-        error instanceof Error ? error.message : "Unable to close the Asset.",
+      showError(
+        "Unable to close Asset:",
+        error,
+        "Unable to close the Asset.",
       );
     }
   }
@@ -268,10 +356,10 @@ export default function Home() {
 
       setShowBusinessEntry(false);
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to save the Business Asset.",
+      showError(
+        "Unable to save Business:",
+        error,
+        "Unable to save the Business Asset.",
       );
     }
   }
@@ -288,10 +376,10 @@ export default function Home() {
 
       setShowInvestmentEntry(false);
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to save the Investment Asset.",
+      showError(
+        "Unable to save Investment:",
+        error,
+        "Unable to save the Investment Asset.",
       );
     }
   }
@@ -303,10 +391,10 @@ export default function Home() {
 
       handleClearLiability();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to save the Liability.",
+      showError(
+        "Unable to save Liability:",
+        error,
+        "Unable to save the Liability.",
       );
     }
   }
@@ -325,10 +413,10 @@ export default function Home() {
       await closeLiabilityInSupabase(id);
       await loadAllData();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to close the Liability.",
+      showError(
+        "Unable to close Liability:",
+        error,
+        "Unable to close the Liability.",
       );
     }
   }
@@ -346,10 +434,10 @@ export default function Home() {
 
       handleClearTransaction();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to save the Transaction.",
+      showError(
+        "Unable to save Transaction:",
+        error,
+        "Unable to save the Transaction.",
       );
     }
   }
@@ -368,10 +456,10 @@ export default function Home() {
       await softDeleteTransactionInSupabase(id);
       await loadAllData();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to delete the Transaction.",
+      showError(
+        "Unable to delete Transaction:",
+        error,
+        "Unable to delete the Transaction.",
       );
     }
   }
@@ -393,10 +481,10 @@ export default function Home() {
 
       handleClearDueItem();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to save the Due.",
+      showError(
+        "Unable to save Due:",
+        error,
+        "Unable to save the Due.",
       );
     }
   }
@@ -424,10 +512,10 @@ export default function Home() {
       await closeDueInSupabase(id);
       await loadAllData();
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to close the Due.",
+      showError(
+        "Unable to close Due:",
+        error,
+        "Unable to close the Due.",
       );
     }
   }
@@ -799,36 +887,44 @@ export default function Home() {
 
       setSelectedDueForSettlement(null);
     } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Unable to settle the Due.",
+      showError(
+        "Unable to settle Due:",
+        error,
+        "Unable to settle the Due.",
       );
     }
   }
 
   return (
     <main>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-purple-700">
+      <FeedbackDialog
+        isOpen={Boolean(feedback)}
+        title={feedback?.title ?? ""}
+        lines={feedback?.lines ?? []}
+        onClose={() => setFeedback(null)}
+      />
+
+      <div className="border-b bg-slate-50 px-4 py-2">
+        <div className="flex justify-end">
+          <AccountMenu />
+        </div>
+      </div>
+
+      <div className="mb-4 bg-linear-to-r from-emerald-600 to-emerald-800 px-5 py-4 text-white shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold sm:text-3xl">
             Personal Wealth Management Platform
           </h1>
-          <p className="text-gray-500"></p>
-        </div>
 
-        <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="text-sm text-gray-500">
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
               Net Worth
             </p>
 
-            <p className="text-2xl font-bold text-teal-600">
+            <p className="text-2xl font-bold sm:text-3xl">
               ₹{netWorth.toLocaleString("en-IN")}
             </p>
           </div>
-
-          <AccountMenu />
         </div>
       </div>
 
@@ -947,18 +1043,8 @@ export default function Home() {
       </div>
       {activeTab === "dashboard" && (
         <>
-          <div className="grid gap-4 mb-6">
-            {/* Net Worth Card */}
-            <div className="rounded-xl bg-linear-to-r from-emerald-600 to-emerald-800 text-white p-6 shadow-lg">
-              <p className="text-sm uppercase tracking-wide">Net Worth</p>
-
-              <h2 className="text-4xl font-bold mt-2">
-                {`₹ ${netWorth.toLocaleString("en-IN")}`}
-              </h2>
-            </div>
-
-            {/* Remaining Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="grid mt-6 gap-4 mb-6">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
               <DashboardCard
                 title="Total Assets"
                 amount={`₹ ${totalAssets.toLocaleString("en-IN")}`}
@@ -991,7 +1077,19 @@ export default function Home() {
             </div>
             <DueAlertPanel
               dueItems={dueItems}
-              onOpenDues={() => setActiveTab("dues")}
+              onOpenDue={(selectedDue) => {
+                const selectedDate =
+                  selectedDue.dueDate ||
+                  selectedDue.startDate;
+
+                if (selectedDate) {
+                  setDueMonthFilter(
+                    selectedDate.slice(0, 7),
+                  );
+                }
+
+                setActiveTab("dues");
+              }}
             />
             <button
               onClick={() => {
@@ -1235,6 +1333,10 @@ export default function Home() {
                 All
               </button>
             </div>
+
+            <p className="mt-3 text-right text-sm font-medium text-red-700">
+              Overdue Dues are always included, regardless of the selected month.
+            </p>
           </div>
 
           <DueSummary dueItems={monthFilteredDueItems} />

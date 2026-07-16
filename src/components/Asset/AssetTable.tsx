@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { getSecondaryButtonClass } from "../../constants/theme";
+import {
+  useMemo,
+  useState,
+} from "react";
+
 import { Asset } from "../../types/asset";
 import { ASSET_GROUPS } from "../../constants/asset";
 
@@ -18,21 +21,41 @@ type SortKey =
   | "currentValue"
   | "status";
 
-type SortDirection = "asc" | "desc";
+type SortDirection =
+  | "asc"
+  | "desc";
 
 export default function AssetTable({
   assets,
   onEdit,
   onDelete,
 }: AssetTableProps) {
-  const [search, setSearch] = useState("");
-  const [groupFilter, setGroupFilter] = useState("All");
-  const [sortKey, setSortKey] = useState<SortKey>("assetName");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [search, setSearch] =
+    useState("");
 
-  function handleSort(key: SortKey) {
+  const [
+    groupFilter,
+    setGroupFilter,
+  ] = useState("All");
+
+  const [sortKey, setSortKey] =
+    useState<SortKey>("assetName");
+
+  const [
+    sortDirection,
+    setSortDirection,
+  ] = useState<SortDirection>("asc");
+
+  function handleSort(
+    key: SortKey,
+  ) {
     if (sortKey === key) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+      setSortDirection(
+        sortDirection === "asc"
+          ? "desc"
+          : "asc",
+      );
+
       return;
     }
 
@@ -40,43 +63,79 @@ export default function AssetTable({
     setSortDirection("asc");
   }
 
-  function getSortIcon(key: SortKey) {
+  function getSortIcon(
+    key: SortKey,
+  ) {
     if (sortKey !== key) {
       return "↕";
     }
 
-    return sortDirection === "asc" ? "↑" : "↓";
+    return sortDirection === "asc"
+      ? "↑"
+      : "↓";
   }
 
-  const filteredAssets = useMemo(() => {
-    const filtered = assets.filter((asset) => {
-      const matchesSearch = asset.assetName
-        .toLowerCase()
-        .includes(search.toLowerCase());
+  const filteredAssets =
+    useMemo(() => {
+      const filtered =
+        assets.filter((asset) => {
+          const matchesSearch =
+            asset.assetName
+              .toLowerCase()
+              .includes(
+                search.toLowerCase(),
+              );
 
-      const matchesGroup =
-        groupFilter === "All" || asset.assetGroup === groupFilter;
+          const matchesGroup =
+            groupFilter === "All" ||
+            asset.assetGroup ===
+              groupFilter;
 
-      return matchesSearch && matchesGroup;
-    });
+          return (
+            matchesSearch &&
+            matchesGroup
+          );
+        });
 
-    return [...filtered].sort((a, b) => {
-      let compareValue = 0;
+      return [...filtered].sort(
+        (a, b) => {
+          let compareValue = 0;
 
-      if (sortKey === "currentValue") {
-        compareValue = (a.currentValue ?? 0) - (b.currentValue ?? 0);
-      } else {
-        compareValue = String(a[sortKey]).localeCompare(String(b[sortKey]));
-      }
+          if (
+            sortKey ===
+            "currentValue"
+          ) {
+            compareValue =
+              (a.currentValue ?? 0) -
+              (b.currentValue ?? 0);
+          } else {
+            compareValue = String(
+              a[sortKey],
+            ).localeCompare(
+              String(b[sortKey]),
+            );
+          }
 
-      return sortDirection === "asc" ? compareValue : -compareValue;
-    });
-  }, [assets, search, groupFilter, sortKey, sortDirection]);
+          return sortDirection ===
+            "asc"
+            ? compareValue
+            : -compareValue;
+        },
+      );
+    }, [
+      assets,
+      search,
+      groupFilter,
+      sortKey,
+      sortDirection,
+    ]);
 
   return (
     <div className="mt-6 rounded-lg border bg-white p-6 shadow-sm">
       <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Assets</h2>
+        <h2 className="text-2xl font-bold">
+          Assets
+        </h2>
 
         <span className="text-sm text-gray-500">
           {filteredAssets.length} Assets
@@ -88,25 +147,41 @@ export default function AssetTable({
           type="text"
           placeholder="Search Asset..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(event) =>
+            setSearch(
+              event.target.value,
+            )
+          }
           className="flex-5 rounded border p-2"
         />
 
         <select
           value={groupFilter}
-          onChange={(e) => setGroupFilter(e.target.value)}
-          className="flex-1 rounded border p-2 cursor-pointer"
+          onChange={(event) =>
+            setGroupFilter(
+              event.target.value,
+            )
+          }
+          className="flex-1 cursor-pointer rounded border p-2"
         >
-          <option value="All">All Groups</option>
+          <option value="All">
+            All Groups
+          </option>
 
-          {ASSET_GROUPS.map((group) => (
-            <option key={group} value={group}>
-              {group}
-            </option>
-          ))}
+          {ASSET_GROUPS.map(
+            (group) => (
+              <option
+                key={group}
+                value={group}
+              >
+                {group}
+              </option>
+            ),
+          )}
         </select>
 
         <button
+          type="button"
           onClick={() => {
             setSearch("");
             setGroupFilter("All");
@@ -125,60 +200,112 @@ export default function AssetTable({
             <tr className="bg-gray-100">
               <th className="border p-2 text-left">
                 <button
-                  onClick={() => handleSort("assetName")}
-                  className="flex w-full items-center justify-between font-semibold cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    handleSort(
+                      "assetName",
+                    )
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between font-semibold"
                 >
                   Asset Name
-                  <span>{getSortIcon("assetName")}</span>
+
+                  <span>
+                    {getSortIcon(
+                      "assetName",
+                    )}
+                  </span>
                 </button>
               </th>
 
               <th className="border p-2 text-left">
                 <button
-                  onClick={() => handleSort("assetGroup")}
-                  className="flex w-full items-center justify-between font-semibold cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    handleSort(
+                      "assetGroup",
+                    )
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between font-semibold"
                 >
                   Group
-                  <span>{getSortIcon("assetGroup")}</span>
+
+                  <span>
+                    {getSortIcon(
+                      "assetGroup",
+                    )}
+                  </span>
                 </button>
               </th>
 
               <th className="border p-2 text-left">
                 <button
-                  onClick={() => handleSort("assetType")}
-                  className="flex w-full items-center justify-between font-semibold cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    handleSort(
+                      "assetType",
+                    )
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between font-semibold"
                 >
                   Type
-                  <span>{getSortIcon("assetType")}</span>
+
+                  <span>
+                    {getSortIcon(
+                      "assetType",
+                    )}
+                  </span>
                 </button>
               </th>
+
 
               <th className="border p-2 text-right">
                 <button
-                  onClick={() => handleSort("currentValue")}
-                  className="flex w-full items-center justify-between font-semibold cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    handleSort(
+                      "currentValue",
+                    )
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between font-semibold"
                 >
                   Current Value
-                  <span>{getSortIcon("currentValue")}</span>
+
+                  <span>
+                    {getSortIcon(
+                      "currentValue",
+                    )}
+                  </span>
                 </button>
               </th>
 
               <th className="border p-2 text-center">
                 <button
-                  onClick={() => handleSort("status")}
-                  className="flex w-full items-center justify-between font-semibold cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    handleSort("status")
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between font-semibold"
                 >
                   Status
-                  <span>{getSortIcon("status")}</span>
+
+                  <span>
+                    {getSortIcon(
+                      "status",
+                    )}
+                  </span>
                 </button>
               </th>
 
-              <th className="border p-2 text-center">Actions</th>
+              <th className="border p-2 text-center">
+                Actions
+              </th>
             </tr>
           </thead>
 
           <tbody>
-            {filteredAssets.length === 0 ? (
+            {filteredAssets.length ===
+            0 ? (
               <tr>
                 <td
                   colSpan={6}
@@ -188,39 +315,82 @@ export default function AssetTable({
                 </td>
               </tr>
             ) : (
-              filteredAssets.map((asset) => (
-                <tr key={asset.id} className="border-b hover:bg-gray-50">
-                  <td className="border p-2">{asset.assetName}</td>
+              filteredAssets.map(
+                (asset) => {
+                  const isNegative =
+                    asset.currentValue < 0;
 
-                  <td className="border p-2">{asset.assetGroup}</td>
+                  return (
+                    <tr
+                      key={asset.id}
+                      className="border-b hover:bg-gray-50"
+                    >
+                      <td className="border p-2">
+                        {
+                          asset.assetName
+                        }
+                      </td>
 
-                  <td className="border p-2">{asset.assetType}</td>
+                      <td className="border p-2">
+                        {
+                          asset.assetGroup
+                        }
+                      </td>
 
-                  <td className="border p-2 text-right">
-                    ₹{(asset.currentValue ?? 0).toLocaleString("en-IN")}
-                  </td>
+                      <td className="border p-2">
+                        {
+                          asset.assetType
+                        }
+                      </td>
 
-                  <td className="border p-2 text-center">{asset.status}</td>
 
-                  <td className="border p-2 text-center">
-                    <div className="flex justify-center gap-3">
-                      <button
-                        onClick={() => onEdit(asset)}
-                        className={getSecondaryButtonClass("assets")}
+                      <td
+                        className={`border p-2 text-right ${
+                          isNegative
+                            ? "font-bold text-red-700"
+                            : ""
+                        }`}
                       >
-                        Edit
-                      </button>
+                        ₹
+                        {(
+                          asset.currentValue ??
+                          0
+                        ).toLocaleString(
+                          "en-IN",
+                        )}
+                      </td>
 
-                      <button
-                        onClick={() => onDelete(asset.id)}
-                        className={getSecondaryButtonClass("delete")}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                      <td className="border p-2 text-center">
+                        {asset.status}
+                      </td>
+
+                      <td className="border p-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onEdit(asset)
+                          }
+                          className="mr-2 cursor-pointer rounded-md bg-purple-600 px-3 py-1 text-sm text-white shadow transition hover:bg-purple-700"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onDelete(
+                              asset.id,
+                            )
+                          }
+                          className="cursor-pointer rounded-md bg-red-600 px-3 py-1 text-sm text-white shadow transition hover:bg-red-700"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                },
+              )
             )}
           </tbody>
         </table>

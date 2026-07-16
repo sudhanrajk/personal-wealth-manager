@@ -3,7 +3,7 @@ import { getDueAlerts } from "../../utils/dueCalculations";
 
 type Props = {
   dueItems: DueItem[];
-  onOpenDues: () => void;
+  onOpenDue: (dueItem: DueItem) => void;
 };
 
 function formatDate(value: string) {
@@ -11,20 +11,28 @@ function formatDate(value: string) {
     return "-";
   }
 
-  return new Date(value).toLocaleDateString("en-IN", {
-    dateStyle: "medium",
-  });
+  return new Date(value).toLocaleDateString(
+    "en-IN",
+    {
+      dateStyle: "medium",
+    },
+  );
 }
 
 function getLinkedName(dueItem: DueItem) {
   if (dueItem.module === "Liability") {
-    return dueItem.linkedLiabilityName || "-";
+    return (
+      dueItem.linkedLiabilityName || "-"
+    );
   }
 
   return dueItem.linkedAssetName || "-";
 }
 
-export default function DueAlertPanel({ dueItems, onOpenDues }: Props) {
+export default function DueAlertPanel({
+  dueItems,
+  onOpenDue,
+}: Props) {
   const alerts = getDueAlerts(dueItems);
 
   if (alerts.length === 0) {
@@ -38,15 +46,20 @@ export default function DueAlertPanel({ dueItems, onOpenDues }: Props) {
           Upcoming Dues & Reminders
         </h2>
 
-        <p className="text-sm text-gray-500">{alerts.length} alert(s)</p>
+        <p className="text-sm text-gray-500">
+          {alerts.length} alert(s)
+        </p>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         {alerts.map((alert) => (
-          <div
+          <button
+            type="button"
             key={alert.dueItem.id}
-            onClick={onOpenDues}
-            className={`cursor-pointer rounded-lg border p-4 transition hover:shadow-md ${
+            onClick={() =>
+              onOpenDue(alert.dueItem)
+            }
+            className={`cursor-pointer rounded-lg border p-4 text-left transition hover:shadow-md ${
               alert.status === "Overdue"
                 ? "border-red-300 bg-red-50"
                 : alert.status === "Due Today"
@@ -57,7 +70,8 @@ export default function DueAlertPanel({ dueItems, onOpenDues }: Props) {
             <div className="mb-2 flex items-center justify-between">
               <span
                 className={`rounded px-2 py-1 text-xs font-semibold ${
-                  alert.dueItem.dueType === "Receivable"
+                  alert.dueItem.dueType ===
+                  "Receivable"
                     ? "bg-green-100 text-green-700"
                     : "bg-red-100 text-red-700"
                 }`}
@@ -78,34 +92,50 @@ export default function DueAlertPanel({ dueItems, onOpenDues }: Props) {
               </span>
             </div>
 
-            <h3 className="font-bold">{alert.dueItem.title}</h3>
+            <h3 className="font-bold">
+              {alert.dueItem.title}
+            </h3>
 
             <p className="text-sm text-gray-600">
-              {alert.dueItem.partyName || "-"} / {getLinkedName(alert.dueItem)}
+              {alert.dueItem.partyName || "-"} /{" "}
+              {getLinkedName(alert.dueItem)}
             </p>
 
             <div className="mt-3 flex items-end justify-between">
               <div>
-                <p className="text-xs text-gray-500">Due Date</p>
-                <p className="font-semibold">{formatDate(alert.dueDate)}</p>
+                <p className="text-xs text-gray-500">
+                  Due Date
+                </p>
+
+                <p className="font-semibold">
+                  {formatDate(alert.dueDate)}
+                </p>
               </div>
 
               <div className="text-right">
-                <p className="text-xs text-gray-500">Amount</p>
+                <p className="text-xs text-gray-500">
+                  Amount
+                </p>
+
                 <p className="text-lg font-bold">
-                  ₹{alert.amount.toLocaleString("en-IN")}
+                  ₹
+                  {alert.amount.toLocaleString(
+                    "en-IN",
+                  )}
                 </p>
               </div>
             </div>
 
             <p className="mt-2 text-sm text-gray-600">
               {alert.daysRemaining < 0
-                ? `${Math.abs(alert.daysRemaining)} day(s) overdue`
+                ? `${Math.abs(
+                    alert.daysRemaining,
+                  )} day(s) overdue`
                 : alert.daysRemaining === 0
                   ? "Due today"
                   : `Due in ${alert.daysRemaining} day(s)`}
             </p>
-          </div>
+          </button>
         ))}
       </div>
     </div>

@@ -7,18 +7,21 @@ export const ASSET_GROUPS = [
   "Other",
 ] as const;
 
-export const ASSET_TYPES: Record<string, readonly string[]> = {
+export const ASSET_TYPES: Record<
+  string,
+  readonly string[]
+> = {
   Personal: [
-  "Cash",
-  "Bank Account",
-  "Real Estate",
-  "Vehicle",
-  "Gold / Jewellery",
-  "Household Asset",
-  "Other Personal Asset",
-],
+    "Cash",
+    "Bank Account",
+  ],
 
-  Business: ["Finance", "Real Estate", "Solar", "Rental", "Transport", "Retail", "Mining", "Others"],
+  Business: [
+    "Finance",
+    "Real Estate",
+    "Solar",
+    "Rental",
+  ],
 
   Investment: [
     "Chit",
@@ -32,16 +35,30 @@ export const ASSET_TYPES: Record<string, readonly string[]> = {
   Other: ["Other Asset"],
 } as const;
 
-export const ASSET_STATUS = ["Active", "Closed"] as const;
+export const ASSET_STATUS = [
+  "Active",
+  "Closed",
+] as const;
 
 export const DEFAULT_ASSET: Asset = {
   id: "",
+
   assetName: "",
+
   assetGroup: "Personal",
+
   assetType: "Cash",
+
   openingValue: 0,
+
   currentValue: 0,
-  openingDate: new Date().toISOString().split("T")[0],
+
+  openingDate: new Date()
+    .toISOString()
+    .split("T")[0],
+
+  allowNegativeBalance: false,
+
   remarks: "",
 
   status: "Active",

@@ -13,6 +13,12 @@ export interface Asset {
 
   currentValue: number;
 
+  /**
+   * False by default.
+   * Enable only for overdraft or credit-line accounts.
+   */
+  allowNegativeBalance: boolean;
+
   remarks: string;
 
   status: "Active" | "Closed";
