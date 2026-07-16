@@ -19,7 +19,7 @@ export default function DashboardCard({ title, amount }: DashboardCardProps) {
     >
       <h3 className="text-xl font-semibold">{title}</h3>
 
-      <h2 className="mt-3 text-3xl font-bold justify-center">{amount}</h2>
+      <h2 className="mt-3 text-3xl font-bold">{amount}</h2>
     </div>
   );
 }
