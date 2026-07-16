@@ -44,6 +44,7 @@ import LiabilityTable from "../components/Liability/LiabilityTable";
 
 import ReportsView from "../components/Reports/ReportsView";
 import AccountMenu from "../components/Auth/AccountMenu";
+import EntryModal from "../components/Common/EntryModal";
 
 import {
   FaChartPie,
@@ -1009,20 +1010,27 @@ export default function Home() {
           <AssetSummary assets={assets} />
           <div className="flex justify-end mt-4">
             <button
-              onClick={() => setShowAssetEntry(true)}
+              onClick={() => {
+                setAsset(DEFAULT_ASSET);
+                setShowAssetEntry(true);
+              }}
               className={getPrimaryButtonClass("assets")}
             >
               + Add Asset
             </button>
           </div>
-          {showAssetEntry && (
+          <EntryModal
+            isOpen={showAssetEntry}
+            title={asset.id ? "Edit Asset" : "Add Asset"}
+            onClose={handleClearAsset}
+          >
             <AssetEntry
               asset={asset}
               setAsset={setAsset}
               onSave={handleSaveAsset}
               onClear={handleClearAsset}
             />
-          )}
+          </EntryModal>
           <AssetTable
             assets={assets}
             onEdit={handleEditAsset}
@@ -1047,14 +1055,22 @@ export default function Home() {
             </button>
           </div>
 
-          {showLiabilityEntry && (
+          <EntryModal
+            isOpen={showLiabilityEntry}
+            title={
+              liability.id
+                ? "Edit Liability"
+                : "Add Liability"
+            }
+            onClose={handleClearLiability}
+          >
             <LiabilityEntry
               liability={liability}
               setLiability={setLiability}
               onSave={handleSaveLiability}
               onClear={handleClearLiability}
             />
-          )}
+          </EntryModal>
 
           <LiabilityTable
             liabilities={liabilities}
@@ -1083,7 +1099,22 @@ export default function Home() {
             </button>
           </div>
 
-          {showBusinessEntry && (
+          <EntryModal
+            isOpen={showBusinessEntry}
+            title={
+              businessAsset.id
+                ? "Edit Business"
+                : "Add Business"
+            }
+            onClose={() => {
+              setBusinessAsset({
+                ...DEFAULT_ASSET,
+                assetGroup: "Business",
+              });
+
+              setShowBusinessEntry(false);
+            }}
+          >
             <BusinessEntry
               asset={businessAsset}
               setAsset={setBusinessAsset}
@@ -1099,7 +1130,7 @@ export default function Home() {
                 setShowBusinessEntry(false);
               }}
             />
-          )}
+          </EntryModal>
           <BusinessTable
             assets={assets}
             onEdit={(asset) => {
@@ -1130,7 +1161,22 @@ export default function Home() {
             </button>
           </div>
 
-          {showInvestmentEntry && (
+          <EntryModal
+            isOpen={showInvestmentEntry}
+            title={
+              investmentAsset.id
+                ? "Edit Investment"
+                : "Add Investment"
+            }
+            onClose={() => {
+              setInvestmentAsset({
+                ...DEFAULT_ASSET,
+                assetGroup: "Investment",
+              });
+
+              setShowInvestmentEntry(false);
+            }}
+          >
             <InvestmentEntry
               asset={investmentAsset}
               setAsset={setInvestmentAsset}
@@ -1146,7 +1192,7 @@ export default function Home() {
                 setShowInvestmentEntry(false);
               }}
             />
-          )}
+          </EntryModal>
           <InvestmentTable
             assets={assets}
             onEdit={(asset) => {
@@ -1192,15 +1238,22 @@ export default function Home() {
           </div>
 
           <DueSummary dueItems={monthFilteredDueItems} />
-          {selectedDueForSettlement && (
-            <DueSettlementEntry
-              dueItem={selectedDueForSettlement}
-              assets={assets}
-              liabilities={liabilities}
-              onSettle={handleSettleDueItem}
-              onCancel={handleCancelDueSettlement}
-            />
-          )}
+          <EntryModal
+            isOpen={Boolean(selectedDueForSettlement)}
+            title="Settle Due"
+            onClose={handleCancelDueSettlement}
+            size="large"
+          >
+            {selectedDueForSettlement && (
+              <DueSettlementEntry
+                dueItem={selectedDueForSettlement}
+                assets={assets}
+                liabilities={liabilities}
+                onSettle={handleSettleDueItem}
+                onCancel={handleCancelDueSettlement}
+              />
+            )}
+          </EntryModal>
           <div className="mt-4 flex justify-end">
             <button
               onClick={() => {
@@ -1213,7 +1266,12 @@ export default function Home() {
             </button>
           </div>
 
-          {showDueEntry && (
+          <EntryModal
+            isOpen={showDueEntry}
+            title={dueItem.id ? "Edit Due" : "Add Due"}
+            onClose={handleClearDueItem}
+            size="large"
+          >
             <DueEntry
               dueItem={dueItem}
               setDueItem={setDueItem}
@@ -1222,7 +1280,7 @@ export default function Home() {
               onSave={handleSaveDueItem}
               onClear={handleClearDueItem}
             />
-          )}
+          </EntryModal>
           <DueTable
             dueItems={monthFilteredDueItems}
             onEdit={handleEditDueItem}
@@ -1269,14 +1327,26 @@ export default function Home() {
 
           <div className="mt-4 flex justify-end">
             <button
-              onClick={() => setShowTransactionEntry(true)}
+              onClick={() => {
+                setTransaction(DEFAULT_TRANSACTION);
+                setShowTransactionEntry(true);
+              }}
               className={getPrimaryButtonClass("transactions")}
             >
               + Add Transaction
             </button>
           </div>
 
-          {showTransactionEntry && (
+          <EntryModal
+            isOpen={showTransactionEntry}
+            title={
+              transaction.id
+                ? "Edit Transaction"
+                : "Add Transaction"
+            }
+            onClose={handleClearTransaction}
+            size="large"
+          >
             <TransactionEntry
               transaction={transaction}
               setTransaction={setTransaction}
@@ -1285,7 +1355,7 @@ export default function Home() {
               onSave={handleSaveTransaction}
               onClear={handleClearTransaction}
             />
-          )}
+          </EntryModal>
 
           <TransactionTable
             transactions={monthFilteredTransactions}
