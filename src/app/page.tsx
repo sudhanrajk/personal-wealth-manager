@@ -1,5 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-
 "use client";
 
 import DashboardCard from "../components/Dashboard/DashboardCard";
@@ -37,11 +35,7 @@ import DueSettlementEntry, {
   DueSettlementData,
 } from "../components/Dues/DueSettlementEntry";
 import { getFollowingDueDate } from "../utils/dueCalculations";
-import {
-  saveDueItem,
-  deleteDueItem,
-  settleDueItem,
-} from "../controllers/dueController";
+
 import { Liability } from "../types/liability";
 import { DEFAULT_LIABILITY } from "../constants/liability";
 import LiabilityEntry from "../components/Liability/LiabilityEntry";
@@ -91,6 +85,13 @@ import {
 
 import { getLedgerFromSupabase } from "../data/supabase/ledgerRepository";
 
+import {
+  closeDueInSupabase,
+  getDuesFromSupabase,
+  saveDueToSupabase,
+  settleDueInSupabase,
+} from "../data/supabase/dueRepository";
+
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
@@ -129,31 +130,32 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
 
-  const loadCoreData = useCallback(async () => {
-    const [assetsData, liabilitiesData, transactionsData, ledgerData] =
-      await Promise.all([
-        getAssetsFromSupabase(),
-        getLiabilitiesFromSupabase(),
-        getTransactionsFromSupabase(),
-        getLedgerFromSupabase(),
-      ]);
+  const loadAllData = useCallback(async () => {
+    const [
+      assetsData,
+      liabilitiesData,
+      transactionsData,
+      ledgerData,
+      duesData,
+    ] = await Promise.all([
+      getAssetsFromSupabase(),
+      getLiabilitiesFromSupabase(),
+      getTransactionsFromSupabase(),
+      getLedgerFromSupabase(),
+      getDuesFromSupabase(),
+    ]);
 
     setAssets(assetsData);
     setLiabilities(liabilitiesData);
     setTransactions(transactionsData);
     setLedger(ledgerData);
+    setDueItems(duesData);
   }, []);
 
   useEffect(() => {
-    const savedDueItems = localStorage.getItem("dueItems");
-
-    const dueItemsData = savedDueItems ? JSON.parse(savedDueItems) : [];
-
-    setDueItems(dueItemsData);
-
     async function loadInitialData() {
       try {
-        await loadCoreData();
+        await loadAllData();
       } catch (error) {
         alert(
           error instanceof Error
@@ -166,20 +168,7 @@ export default function Home() {
     }
 
     void loadInitialData();
-  }, [loadCoreData]);
-
-  /*
-   * Dues remain in LocalStorage temporarily.
-   * Assets, Liabilities, Transactions and Ledger no longer
-   * use LocalStorage.
-   */
-  useEffect(() => {
-    if (!loaded) {
-      return;
-    }
-
-    localStorage.setItem("dueItems", JSON.stringify(dueItems));
-  }, [dueItems, loaded]);
+  }, [loadAllData]);
 
   const totalAssets = calculateTotalAssets(assets);
   const personalAssets = calculatePersonalAssets(assets);
@@ -217,14 +206,12 @@ export default function Home() {
 
   async function refreshPWM() {
     try {
-      await loadCoreData();
-
-      const savedDueItems = localStorage.getItem("dueItems");
-
-      setDueItems(savedDueItems ? JSON.parse(savedDueItems) : []);
+      await loadAllData();
     } catch (error) {
       alert(
-        error instanceof Error ? error.message : "Unable to refresh PWM data.",
+        error instanceof Error
+          ? error.message
+          : "Unable to refresh PWM data.",
       );
     }
   }
@@ -232,7 +219,7 @@ export default function Home() {
   async function handleSaveAsset() {
     try {
       await saveAssetToSupabase(asset);
-      await loadCoreData();
+      await loadAllData();
 
       handleClearAsset();
     } catch (error) {
@@ -254,7 +241,7 @@ export default function Home() {
 
     try {
       await closeAssetInSupabase(id);
-      await loadCoreData();
+      await loadAllData();
     } catch (error) {
       alert(
         error instanceof Error ? error.message : "Unable to close the Asset.",
@@ -270,7 +257,7 @@ export default function Home() {
   async function handleSaveBusinessAsset() {
     try {
       await saveAssetToSupabase(businessAsset);
-      await loadCoreData();
+      await loadAllData();
 
       setBusinessAsset({
         ...DEFAULT_ASSET,
@@ -290,7 +277,7 @@ export default function Home() {
   async function handleSaveInvestmentAsset() {
     try {
       await saveAssetToSupabase(investmentAsset);
-      await loadCoreData();
+      await loadAllData();
 
       setInvestmentAsset({
         ...DEFAULT_ASSET,
@@ -310,7 +297,7 @@ export default function Home() {
   async function handleSaveLiability() {
     try {
       await saveLiabilityToSupabase(liability);
-      await loadCoreData();
+      await loadAllData();
 
       handleClearLiability();
     } catch (error) {
@@ -334,7 +321,7 @@ export default function Home() {
 
     try {
       await closeLiabilityInSupabase(id);
-      await loadCoreData();
+      await loadAllData();
     } catch (error) {
       alert(
         error instanceof Error
@@ -353,7 +340,7 @@ export default function Home() {
     try {
       await saveTransactionToSupabase(transaction, assets, liabilities);
 
-      await loadCoreData();
+      await loadAllData();
 
       handleClearTransaction();
     } catch (error) {
@@ -377,7 +364,7 @@ export default function Home() {
 
     try {
       await softDeleteTransactionInSupabase(id);
-      await loadCoreData();
+      await loadAllData();
     } catch (error) {
       alert(
         error instanceof Error
@@ -392,29 +379,55 @@ export default function Home() {
     setShowTransactionEntry(false);
   }
 
-  function handleSaveDueItem() {
+  async function handleSaveDueItem() {
     try {
-      setDueItems(saveDueItem(dueItem, dueItems));
+      await saveDueToSupabase(
+        dueItem,
+        assets,
+        liabilities,
+      );
+
+      await loadAllData();
 
       handleClearDueItem();
-
-      setShowDueEntry(false);
     } catch (error) {
-      alert((error as Error).message);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to save the Due.",
+      );
     }
   }
 
-  function handleEditDueItem(dueItemToEdit: DueItem) {
+  function handleEditDueItem(
+    dueItemToEdit: DueItem,
+  ) {
     setDueItem(dueItemToEdit);
     setShowDueEntry(true);
+    setSelectedDueForSettlement(null);
   }
 
-  function handleDeleteDueItem(id: string) {
-    if (!window.confirm("Are you sure you want to close this due?")) {
+  async function handleDeleteDueItem(
+    id: string,
+  ) {
+    if (
+      !window.confirm(
+        "Are you sure you want to close this Due?",
+      )
+    ) {
       return;
     }
 
-    setDueItems(deleteDueItem(id, dueItems));
+    try {
+      await closeDueInSupabase(id);
+      await loadAllData();
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to close the Due.",
+      );
+    }
   }
 
   function handleClearDueItem() {
@@ -767,29 +780,27 @@ export default function Home() {
                   };
 
     try {
-      const createdTransaction = await saveTransactionToSupabase(
+      const nextDueDate =
+        getFollowingDueDate(
+          selectedDueForSettlement,
+        );
+
+      await settleDueInSupabase(
+        selectedDueForSettlement,
         settlementTransaction,
+        nextDueDate,
         assets,
         liabilities,
       );
 
-      const settledDueDate = getFollowingDueDate(selectedDueForSettlement);
-
-      await loadCoreData();
-
-      setDueItems(
-        settleDueItem(
-          selectedDueForSettlement.id,
-          dueItems,
-          settledDueDate,
-          createdTransaction.id,
-        ),
-      );
+      await loadAllData();
 
       setSelectedDueForSettlement(null);
     } catch (error) {
       alert(
-        error instanceof Error ? error.message : "Unable to settle the Due.",
+        error instanceof Error
+          ? error.message
+          : "Unable to settle the Due.",
       );
     }
   }
